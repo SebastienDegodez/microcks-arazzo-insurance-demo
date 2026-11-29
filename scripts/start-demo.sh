@@ -23,7 +23,7 @@ echo "== reShapr (MCP sur :7778)"
 if curl -s -o /dev/null --max-time 2 http://localhost:5555; then echo "✓ reShapr déjà démarré"; else "$ROOT/scripts/start-reshapr.sh" > "$LOGS/reshapr.log" 2>&1 && echo "✓ reShapr démarré" || echo "✗ reShapr : voir $LOGS/reshapr.log"; fi
 
 echo "== Contrats dans Microcks"
-"$ROOT/scripts/import-contracts.sh" > "$LOGS/import.log" 2>&1 && echo "✓ contrats, Arazzo et overlay importés" || echo "✗ import : voir $LOGS/import.log"
+"$ROOT/scripts/import-contracts.sh" > "$LOGS/import.log" 2>&1 && echo "✓ contrats, Arazzo et overlays importés" || echo "✗ import : voir $LOGS/import.log"
 
 echo "== Orchestrateur .NET (:5180)"
 free_port 5180
@@ -41,5 +41,5 @@ wait_for http://localhost:5190/ "IHM sur :5190" 90
 
 echo
 echo "IHM         http://localhost:5190"
-echo "Microcks    http://localhost:8080/#/workflows   (document « Commercial underwriting »)"
+echo "Microcks    http://localhost:5173/workflows   (document « Commercial underwriting »)"
 echo "reShapr     http://localhost:5555   (MCP : http://localhost:7778/mcp/reshapr/{georisques,bodacc}-1-0-0-default)"

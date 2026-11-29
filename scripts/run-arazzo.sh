@@ -13,7 +13,7 @@ M="${MICROCKS_URL:-http://localhost:8080}"
 OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
 
-doc_id() { curl -s "$M/api/arazzo/documents" | jq -r --arg t "$1" '.[] | select(.title==$t and .version=="1.0.0") | .id'; }
+doc_id() { curl -s "$M/api/workflows/documents" | jq -r --arg t "$1" '.[] | select(.title==$t and .version=="1.0.0") | .id'; }
 DOC_ID="$(doc_id "Commercial underwriting")"
 GUARDS_ID="$(doc_id "Commercial underwriting guards")"
 [[ -n "$DOC_ID" && -n "$GUARDS_ID" ]] || { echo "Commercial underwriting (and guards) 1.0.0 must be imported" >&2; exit 1; }
@@ -22,7 +22,7 @@ echo "Arazzo documents: $DOC_ID (Commercial underwriting), $GUARDS_ID (guards)"
 wait_run() { # runId, label
   local run status verdict
   for _ in $(seq 1 240); do
-    run="$(curl -s "$M/api/arazzo/runs/$1")"
+    run="$(curl -s "$M/api/workflows/runs/$1")"
     status="$(printf "%s" "$run" | jq -r '.status')"
     [[ "$status" != "IN_PROGRESS" && "$status" != "null" ]] && break
     sleep 2
@@ -39,7 +39,7 @@ wait_run() { # runId, label
 examples() { # workflowId [documentId]
   local launches
   # 70 s per step: Company financials answers in 30 to 60 s (the orchestrator mock answers at once).
-  launches="$(curl -s -X POST "$M/api/arazzo/documents/${2:-$DOC_ID}/workflows/$1/examples/runs" \
+  launches="$(curl -s -X POST "$M/api/workflows/documents/${2:-$DOC_ID}/workflows/$1/examples/runs" \
     -H 'Content-Type: application/json' -d '{"validateSchema":true,"timeout":70000}')"
   for row in $(printf '%s' "$launches" | jq -r '.[] | "\(.runId)|\(.example)"'); do
     wait_run "${row%%|*}" "$1 example ${row#*|} (run ${row%%|*})" &

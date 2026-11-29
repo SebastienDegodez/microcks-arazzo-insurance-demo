@@ -20,9 +20,9 @@ Microcks plays every part around the orchestrator:
 | 6 | **Verifies the orchestrator as a consumer**: in a session, Microcks checks that the orchestrator's outgoing calls follow an Arazzo workflow (order, data passed between steps, contract of each call), with injected failures | `tests/UnderwritingOrchestrator.WorkflowTests/` |
 
 > [!IMPORTANT]
-> Arazzo support is not in a Microcks release yet. This demo needs Microcks built from the `feature/arazzo` branch of
-> [SebastienDegodez/microcks](https://github.com/SebastienDegodez/microcks/tree/feature/arazzo) (checked at commit
-> `2e6dde48`). See [Prerequisites](#prerequisites).
+> Arazzo support is not in a Microcks release yet. This demo needs Microcks 2.0 built from the `v2/arazzo` branch of
+> [SebastienDegodez/microcks](https://github.com/SebastienDegodez/microcks/tree/v2/arazzo). See
+> [Prerequisites](#prerequisites).
 
 ## Contents
 
@@ -33,6 +33,7 @@ Microcks plays every part around the orchestrator:
 - [Arazzo, provider side: the advisor's journey](#arazzo-provider-side-the-advisors-journey)
 - [Arazzo, consumer side: sessions and the .NET tests](#arazzo-consumer-side-sessions-and-the-net-tests)
 - [The advisor UI](#the-advisor-ui)
+- [The guided demo page (cockpit)](#the-guided-demo-page-cockpit)
 - [Prerequisites](#prerequisites)
 - [Running the demo](#running-the-demo)
 - [Running the tests](#running-the-tests)
@@ -80,7 +81,7 @@ flowchart LR
     ui -- "feature flip: real" --> orch["Underwriting orchestrator<br/>.NET 10 · :5180"]
     ui -- "feature flip: mock" --> mockOrch
 
-    subgraph microcks ["Microcks · :8080 (feature/arazzo)"]
+    subgraph microcks ["Microcks · :8080 (v2/arazzo)"]
         direction TB
         mockOrch["Mock of Underwriting cases<br/>(JS dispatcher + store)"]
         apis["REST mocks<br/>Customer accounts · Sirene · BODACC<br/>Company financials · Claims and contracts"]
@@ -107,7 +108,7 @@ flowchart LR
   point at Microcks mocks or at real APIs.
 - **UI** (`ui/`): static HTML, CSS and ES modules served by a minimal ASP.NET host, plus a BFF that forwards to either
   backend. No front-end build step.
-- **Microcks**: the webapp on port 8080 holds the mocks, the Arazzo documents, the runs and the sessions.
+- **Microcks**: the app on port 8080 (web UI on 5173) holds the mocks, the Arazzo documents, the runs and the sessions.
 - **Arazzo minion**: a Quarkus worker on port 8082 that plays a workflow (provider runs). The consumer-side verification
   does not need it.
 - **reShapr** ([reshapr.io](https://github.com/reshaprio/reshapr)): turns an OpenAPI API into an MCP server. Here it
@@ -126,6 +127,51 @@ flowchart LR
 | `POST /underwriting-cases/{caseId}/advisor-decision` `{finalDecision, surchargePercent?, comment, acknowledgedReasons?}` | 200 the case, `DECIDED`; 400 `REASONS_NOT_ACKNOWLEDGED` or `COMMENT_REQUIRED`; 409 `NOT_EXPECTED` outside `DECISION` |
 
 Cases are kept in memory, one live case per SIREN.
+
+### A case, end to end
+
+```mermaid
+sequenceDiagram
+    actor A as Advisor
+    participant U as UI + BFF (:5190)
+    participant O as Orchestrator (:5180)
+    participant M as Microcks mocks (:8080)
+    participant R as reShapr (MCP)
+    A->>U: open case 100000002
+    U->>O: POST /underwriting-cases {siren, product}
+    O-->>U: 202 {caseId: case-100000002, IN_PROGRESS}
+    loop every 450 ms until DECIDED
+        U->>O: GET /underwriting-cases/case-100000002
+        O-->>U: case: steps, calls, status, pendingAction
+    end
+    O->>M: GET /customers/by-siren/100000002 (CRM)
+    M-->>O: 200 {customerId: C-1002}
+    par collection, staggered starts
+        O->>M: GET /siren/100000002
+    and
+        O->>M: GET /annonces?siren=100000002
+    and
+        O->>M: GET /companies/100000002/financials (30 to 60 s)
+    and
+        O->>M: GET /customers/C-1002/open-items
+    end
+    O->>M: POST /v1/chat/completions (agent data-quality)
+    Note over O: WAITING_ADVISOR · pendingAction DATA_REVIEW
+    par may start before the advisor
+        O->>R: climateRisk: tools/list, tools/call (see below)
+        O->>M: chat completions (climate-risk, open-items)
+    end
+    A->>U: validate the data
+    U->>O: POST …/data-review {confirmed, corrections, comment}
+    O->>M: chat completions (financial-health, then verdict)
+    Note over O: WAITING_ADVISOR · pendingAction DECISION
+    A->>U: decide
+    U->>O: POST …/advisor-decision {finalDecision, comment, acknowledgedReasons}
+    O-->>U: 200 case DECIDED
+```
+
+The orchestrator never calls an API twice and never retries. With a CRM 404, it stops after the first call and goes
+straight to `DECISION`; with a collective procedure at the BODACC, no `chat/completions` and no MCP call ever leave.
 
 ### Scheduling by dependencies
 
@@ -272,8 +318,9 @@ Some mock techniques the demo relies on:
 ## Arazzo, provider side: the advisor's journey
 
 `contracts/underwriting.arazzo.yaml` (*Commercial underwriting*, Arazzo 1.1.0) and its overlay
-`contracts/underwriting.arazzo-sources.yaml` (`kind: ArazzoSources`). The overlay links each source to a Microcks API
-by name and version, and holds the named examples (one per SIREN). The Arazzo document itself is never modified at
+`contracts/underwriting.arazzo-metadata.yaml` (`kind: ArazzoMetadata`), which links each source to a Microcks API by name
+and version, and `contracts/underwriting.arazzo-examples.yaml` (`kind: ArazzoExamples`), which holds the named examples
+(one per SIREN). The Arazzo document itself is never modified at
 import.
 
 The workflow **plays the advisor**: it opens a case, waits with `retry` (every 2 s) until the expected action is there,
@@ -294,6 +341,33 @@ The same workflows run **against the real orchestrator** (target: implementation
 the Microcks mock of the orchestrator** (target: mocks). `scripts/run-arazzo.sh` replays every named example against
 the mock.
 
+### How a provider-side run flows
+
+```mermaid
+sequenceDiagram
+    participant C as Client (UI, CI, test)
+    participant W as Microcks app
+    participant N as Arazzo minion
+    participant O as Orchestrator (:5180)
+    C->>W: POST /api/workflows/documents/{id}/workflows/advisorValidatesThenDecides/runs<br/>{example or inputs, implementations, validateSchema}
+    Note over W: checks the inputs (400 if missing),<br/>resolves the sources and their base URLs
+    W-->>C: 201 Location /api/workflows/runs/{runId} · WorkflowResult IN_PROGRESS
+    W->>N: POST /api/runs (run specification)
+    N-->>W: 202
+    N->>O: POST /underwriting-cases
+    loop retry every 2 s while pendingAction != DATA_REVIEW
+        N->>O: GET /underwriting-cases/{caseId}
+    end
+    N->>W: POST /api/workflows/runs/{runId}/steps (each step: request, response, criteria)
+    N->>O: POST …/data-review, then wait for DECISION, then POST …/advisor-decision
+    N->>W: POST /api/workflows/runs/{runId}/outcome (SUCCESS or FAILURE, outputs)
+    C->>W: GET /api/workflows/runs/{runId}
+    W-->>C: WorkflowResult: steps, outputs, example verdict MATCHES or DOES_NOT_MATCH
+```
+
+With the target *mocks*, the minion calls the Microcks mock of `Underwriting cases` instead of the orchestrator. A run
+creates no `TestResult`: it is a `WorkflowResult`, listed in the runs history of the document.
+
 > [!NOTE]
 > With several source descriptions, Microcks requires each `operationId` to name its source:
 > `$sourceDescriptions.underwritingApi.createUnderwritingCase`, not `createUnderwritingCase`.
@@ -310,15 +384,15 @@ sequenceDiagram
     participant T as xUnit test
     participant M as Microcks
     participant O as Orchestrator (in-process)
-    T->>M: POST /api/arazzo/sessions {documentId, workflowId, inputs, failures?}
+    T->>M: POST /api/workflows/sessions {documentId, workflowId, inputs, failures?}
     M-->>T: 201 {id}
     T->>O: POST /underwriting-cases (header carries the session)
     O->>M: GET /customers/by-siren/100000002 (session propagated)
     O->>M: GET /siren/100000002, /annonces, /financials, /open-items
     Note over M: each call is recorded in the session<br/>and answered consistently (S16)
-    T->>M: POST /api/arazzo/sessions/{id}/verification
+    T->>M: POST /api/workflows/sessions/{id}/verification
     M-->>T: WorkflowResult: steps PASSED / FAILED, calls received, unexpected calls
-    T->>M: DELETE /api/arazzo/sessions/{id}
+    T->>M: DELETE /api/workflows/sessions/{id}
 ```
 
 - The session travels on each call to the mocks in the `x-microcks-session: <id>` header, or in the W3C baggage
@@ -330,6 +404,24 @@ sequenceDiagram
   earlier steps.
 - **Injected failures** (S17): `failures: {<stepId>: <example>}` makes one step answer with a given example, for this
   session only. That is how a test simulates an unknown customer or a collective procedure.
+
+```mermaid
+sequenceDiagram
+    participant T as xUnit test
+    participant M as Microcks
+    participant O as Orchestrator (in-process)
+    T->>M: POST /api/workflows/sessions {workflowId: customerUnknownStopsTheCase,<br/>inputs: {siren: 100000002}, failures: {checkAccount: unknown-999999999}}
+    Note over M: the step and the example must exist, otherwise 400
+    M-->>T: 201 {id}
+    T->>O: POST /underwriting-cases {siren: 100000002} (session)
+    O->>M: GET /customers/by-siren/100000002 (session)
+    M-->>O: 404 CUSTOMER_NOT_FOUND (example unknown-999999999, this session only)
+    Note over O: stops: no Sirene, BODACC, financials or claims call
+    T->>M: POST /api/workflows/sessions/{id}/verification
+    M-->>T: SUCCESS: checkAccount 404, no unexpected call
+```
+
+At the same moment, another session, or a caller without a session, still gets the normal `200` from the same CRM mock.
 
 The workflows used here:
 
@@ -364,7 +456,7 @@ of code: the test adds the propagation from outside
 
 ### The tests
 
-`tests/UnderwritingOrchestrator.WorkflowTests/` (xUnit v3, `Microcks.Testcontainers`,
+`tests/UnderwritingOrchestrator.WorkflowTests/` (xUnit v3, `Testcontainers`,
 `Microsoft.AspNetCore.Mvc.Testing`). Each test opens its own session and its own orchestrator, so the suite runs in
 parallel in about a minute (Microcks' native MCP endpoint ignores `x-microcks-delay`: the financial statements tool
 keeps its 30 to 60 s latency).
@@ -400,15 +492,109 @@ the orchestrator's code stays untouched.
   reShapr outside it, the advisor's POSTs. In mock mode, only the UI ⇄ Microcks exchange moves, because nothing is
   called downstream.
 
+### The feature flip: Microcks plays the orchestrator
+
+```mermaid
+sequenceDiagram
+    actor A as Advisor
+    participant U as UI
+    participant B as BFF (:5190)
+    participant M as Microcks: Underwriting cases mock
+    participant S as Microcks store
+    A->>U: open case 100000004 (mode Microcks (mock))
+    U->>B: POST /bff/microcks/underwriting-cases
+    B->>M: POST /rest/Underwriting+cases/1.0.0/underwriting-cases
+    M->>S: start time + random durations for case-100000004 (TTL 2 h)
+    M-->>U: 202 (X-Backend: microcks)
+    loop every 450 ms
+        U->>B: GET /bff/microcks/underwriting-cases/case-100000004
+        B->>M: GET …/underwriting-cases/case-100000004
+        M->>S: elapsed time?
+        M-->>U: the snapshot for that moment: running steps, then DATA_REVIEW
+    end
+    A->>U: validate, then decide
+    U->>B: POST …/data-review, POST …/advisor-decision
+    B->>M: forwards
+    M->>S: record the time (409 out of turn)
+    M-->>U: next snapshots, then DECIDED
+```
+
+No API, LLM or MCP is called in this mode: the *Understand* panel only animates the UI ⇄ Microcks exchange.
+
 The BFF routes: `/bff/orchestrator/**` → `:5180`, `/bff/microcks/**` → the `Underwriting cases` mock, `/bff/health`.
 URL parameters: `?backend=orchestrator|microcks`, `&comprendre=1`, `&tab=timeline`.
+
+## The guided demo page (cockpit)
+
+`cockpit/` holds a single page that presents Arazzo in Microcks and **drives Microcks live**: every *Run* button calls
+the Microcks REST API (or a whitelisted script), and the page shows what was really called — a Microcks mock or a real
+application — step by step, with an animated diagram replayed from the real run.
+
+| Part | What it is |
+|---|---|
+| `cockpit/web/index.html` | The page: the problem, Arazzo in one minute, what it brings, the guided demo (tabs below), architecture, discussion points, Q&A, status |
+| `cockpit/web/qa.json` | The questions and answers shown on the page |
+| `cockpit/server.py` | A small Python proxy on `127.0.0.1:8090`: `/api/` and `/rest/` → Microcks, `/saga/` → `:5080`, `/saga-buggy/` → `:5081`, `/orchestrator/` → `:5180`, `/demo/<name>` → a whitelisted script of `cockpit/scripts/` |
+| `cockpit/samples/` | The Arazzo samples the page plays: a .NET Pastry order saga with compensation (and a buggy twin), Pastry scenarios, retry/end on a stateful mock, OAuth 2.0 client credentials, an Arazzo 1.1 + AsyncAPI document |
+| `cockpit/scripts/` | Start/stop/reset Microcks (app, minion, web UI) from a `v2/arazzo` build, import the samples, start the saga apps |
+| `cockpit/tests/cockpit-check.js` | Plays every scenario of every tab with Playwright and takes screenshots |
+
+What happens behind a *Run* button:
+
+```mermaid
+sequenceDiagram
+    participant P as Page (browser)
+    participant S as server.py (:8090)
+    participant W as Microcks app
+    participant N as Arazzo minion
+    participant X as Target: Microcks mock or real app (:5080, :5180…)
+    P->>S: POST /api/workflows/documents/{id}/workflows/{wf}/runs
+    S->>W: forwards (same path, same body)
+    W-->>P: 201 WorkflowResult IN_PROGRESS
+    W->>N: POST /api/runs
+    loop each step
+        N->>X: the real HTTP call
+        N->>W: POST /api/workflows/runs/{runId}/steps
+    end
+    loop until the run ends
+        P->>S: GET /api/workflows/runs/{runId}
+        S->>W: forwards
+        W-->>P: steps so far: URL, status, criteria
+    end
+    Note over P: the page tells mock from real app by the URL called,<br/>then replays the animated diagram from these steps
+    P->>S: POST /demo/start-saga (a button that runs a script)
+    S-->>P: the script's output (whitelisted scripts only)
+```
+
+The guided demo tabs:
+
+- **Saga**: the minion tests the real .NET saga app while Microcks mocks its dependencies (stock, payment, delivery);
+  a refused card must be compensated; the buggy app is caught.
+- **Consumer side**: the saga app is verified in a Microcks session: order of its calls, data passed between steps,
+  an injected payment failure, and the buggy app that forgets to release the stock.
+- **Insurance**: the real cases of this repository's orchestrator, driven from the page: a session on the real
+  orchestrator (`:5180`), an injected unknown customer, the advisor journey run against it, and the 3 planted bugs
+  (`cockpit/scripts/insurance-bug.sh` runs one test).
+- **Pastry**, **Retry & end**, **OIDC**: recorded examples, `retry`/`end` on a stateful mock, an OAuth 2.0 flow.
+- **Async · Arazzo 1.1**: the document is imported and its AsyncAPI source linked; the run is refused for now.
+
+Run it (Microcks built from `v2/arazzo`, see [Prerequisites](#prerequisites)):
+
+```bash
+MICROCKS_SRC=../microcks cockpit/scripts/up.sh   # Microcks + minion if needed, saga app, samples, page
+open http://localhost:8090
+```
+
+`MICROCKS_SRC` defaults to `microcks` next to this repository; the database is `arazzo-demo-v2` (`MICROCKS_DB`).
+`cockpit/scripts/reset.sh` empties the demo database, restarts Microcks and imports every sample again, the insurance contracts included. Logs go to
+`.run/cockpit/`. The scripts use `zsh` (macOS default shell).
 
 ## Prerequisites
 
 | Tool | Used for |
 |---|---|
 | .NET SDK 10 | orchestrator, UI, tests |
-| Java 25 and Maven | building Microcks from `feature/arazzo` |
+| Java 25 and Maven | building Microcks from `v2/arazzo` |
 | Docker (Compose v2.24+) | MongoDB, reShapr, Testcontainers |
 | Node.js, `curl`, `jq` | reShapr CLI, scripts |
 | Python 3 | `scripts/generate-contracts.py` (only to regenerate the contracts) |
@@ -416,31 +602,33 @@ URL parameters: `?backend=orchestrator|microcks`, `&comprendre=1`, `&tab=timelin
 ### Build Microcks with Arazzo
 
 ```bash
-git clone -b feature/arazzo https://github.com/SebastienDegodez/microcks.git microcks-feature-arazzo
-cd microcks-feature-arazzo
+git clone -b v2/arazzo https://github.com/SebastienDegodez/microcks.git microcks
+cd microcks
 mvn -Pprod -DskipTests install
+(cd web-ui && npm ci)   # the web UI (SvelteKit), served on :5173 by cockpit/scripts/start-microcks.sh
 
 # Uber image, for the Testcontainers tests
-docker build -f distro/uber/src/main/docker/Dockerfile -t microcks-uber:feature-arazzo distro/uber
+docker build -f distro/uber/src/main/docker/Dockerfile.jvm -t microcks-uber:v2-arazzo distro/uber
 ```
 
 ### Run Microcks and the Arazzo minion
 
 The demo expects Microcks on `http://localhost:8080` without authentication, and the Arazzo minion on
-`http://localhost:8082`. One way, from the built jars:
+`http://localhost:8082`. `cockpit/scripts/start-microcks.sh` starts them with the web UI; by hand, from the built jars:
 
 ```bash
 docker run -d --name microcks-arazzo-mongo -p 27017:27017 mongo:4.4.29
 
-KEYCLOAK_ENABLED=false ARAZZO_MINION_URL=http://localhost:8082 \
-  java -jar webapp/target/microcks-app-*-exec.jar
+KEYCLOAK_ENABLED=false MONGODB_DATABASE=arazzo-demo-v2 WORKFLOW_MINION_URL=http://localhost:8082 \
+  java -jar app/target/quarkus-app/quarkus-run.jar
 
 java -Dquarkus.http.port=8082 -Dmicrocks.url=http://localhost:8080 \
   -jar minions/arazzo/target/quarkus-app/quarkus-run.jar
 ```
 
 > [!NOTE]
-> The webapp reads `arazzo-minion.url` without a default: always set `ARAZZO_MINION_URL`, even when no minion runs.
+> Microcks 2.0 reads the minion URL from `WORKFLOW_MINION_URL` (`workflow-minion.url`, default `http://localhost:8082`).
+> `ARAZZO_MINION_URL`, the variable of `feature/arazzo`, is ignored.
 
 ## Running the demo
 
@@ -455,7 +643,7 @@ The script checks Microcks and the minion, starts reShapr if needed (`scripts/st
 |---|---|
 | Advisor UI | http://localhost:5190 |
 | Orchestrator | http://localhost:5180 |
-| Microcks workflows | http://localhost:8080/#/workflows (document *Commercial underwriting*) |
+| Microcks workflows | http://localhost:5173/workflows (document *Commercial underwriting*) |
 | reShapr console | http://localhost:5555 |
 | MCP endpoints (reShapr) | http://localhost:7778/mcp/reshapr/georisques-1-0-0-default, http://localhost:7778/mcp/reshapr/bodacc-1-0-0-default |
 | MCP endpoint (Microcks) | http://localhost:8080/mcp/Company%20financials/1.0.0 |
@@ -481,8 +669,8 @@ running.
 ```bash
 cd tests/UnderwritingOrchestrator.WorkflowTests
 
-# Testcontainers: Microcks starts in a container, the contracts are imported at startup
-MICROCKS_IMAGE=microcks-uber:feature-arazzo dotnet test --logger "console;verbosity=detailed"
+# Testcontainers: Microcks starts in a container (image microcks-uber:v2-arazzo), the contracts are imported at startup
+dotnet test --logger "console;verbosity=detailed"
 
 # Against the running stack (Microcks :8080, minion :8082, contracts imported)
 ../../scripts/import-contracts.sh
@@ -556,7 +744,7 @@ LlmGateway__SendMetadata=false dotnet run
 ## Repository layout
 
 ```text
-contracts/      OpenAPI definitions, their Microcks metadata and examples, Arazzo documents and overlays (generated)
+contracts/      OpenAPI definitions, their Microcks metadata and examples, Arazzo documents, their ArazzoMetadata and ArazzoExamples (generated)
 orchestrator/   .NET 10 underwriting orchestrator (minimal API)
   Cases/          case model, the 12 steps and their dependsOn, in-memory store
   Underwriting/   workflow, step runner, LLM queue, advisor endpoints, risk escalation, rules
@@ -566,6 +754,7 @@ ui/             advisor UI: ASP.NET host + BFF, wwwroot (no build), Playwright e
 tests/          UnderwritingOrchestrator.WorkflowTests: consumer-side and provider-side Arazzo tests
 tools/reshapr/  Docker Compose files and CLI for reShapr
 scripts/        start, stop, import, verify, replay
+cockpit/        guided demo page: web page, Python proxy, samples, scripts, Playwright check
 SCENARIO.md     the detailed scenario, in French: the contract between contracts, orchestrator and UI
 ```
 
@@ -579,7 +768,7 @@ SCENARIO.md     the detailed scenario, in French: the contract between contracts
   Arazzo session. To see tool calls in a session, put an MCP gateway such as reShapr in front of the REST mocks.
 - **Mocks out of session**: some examples are picked in Microcks' storage order. For a SIREN no example knows, a case
   may mix several companies. Inside a session, the verification stays correct.
-- Observed in Microcks `feature/arazzo`, still to be reported: `POST /api/arazzo/sessions` without `documentId` answers 500
+- Still observed in Microcks `v2/arazzo`, to be reported: `POST /api/workflows/sessions` without `documentId` answers 500
   instead of 400; a run against implementations needs a base URL for every source of the document, even the sources
   the workflow does not call.
 
@@ -588,8 +777,8 @@ SCENARIO.md     the detailed scenario, in French: the contract between contracts
 | Symptom | Cause and fix |
 |---|---|
 | Import refused: `Ambiguous operationId …: the document has several source descriptions` | Qualify the `operationId` with its source: `$sourceDescriptions.<source>.<operationId>`. |
-| Import of `*.arazzo-sources.yaml` refused: the Arazzo document is not imported | Import the Arazzo document first; `import-contracts.sh` keeps that order. |
-| Microcks does not start: `arazzo-minion.url` cannot be resolved | Set `ARAZZO_MINION_URL`. |
+| Import of `*.arazzo-metadata.yaml` or `*.arazzo-examples.yaml` refused: the Arazzo document is not imported | Import the Arazzo document first; `import-contracts.sh` keeps that order. |
+| Runs never start, the minion log stays silent | The minion is not at `WORKFLOW_MINION_URL` (`ARAZZO_MINION_URL` is ignored by Microcks 2.0). |
 | The verification reports every step `missing` and no call | The session did not reach the mocks. Check the header or the baggage on the outgoing calls. |
 | `400 … no base URL for source …` when running against implementations | Pass a URL for every source of the document, mocks included. |
 | The UI shows nothing in *Microcks (mock)* mode | The `Underwriting cases` mock is not imported: run `scripts/import-contracts.sh`. `/bff/health` tells which backend answers. |

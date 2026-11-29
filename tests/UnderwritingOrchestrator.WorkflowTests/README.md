@@ -6,8 +6,10 @@ Microcks de vérifier que les appels sortants suivent un workflow (`orchestrator
 `customerUnknownStopsTheCase`, `collectiveProcedureStopsTheAnalyses`). La session est propagée par le test lui-même
 (`Infrastructure/MicrocksSessionPropagation.cs`) : aucune ligne n'est ajoutée à l'orchestrateur.
 
-Prérequis : SDK .NET 10. Pour le mode Testcontainers, Docker et l'image `microcks-uber:feature-arazzo`, construite
-depuis `feature/arazzo`.
+Prérequis : SDK .NET 10. Pour le mode Testcontainers, Docker et l'image `microcks-uber:v2-arazzo`, construite depuis
+`v2/arazzo` (`distro/uber`, voir les prérequis du README racine). Microcks 2.0 ne logue plus « Started
+MicrocksApplication », la ligne qu'attend `Microcks.Testcontainers` 0.3.x : la fixture démarre donc le conteneur avec
+Testcontainers seul, attend `/api/health`, puis importe les contrats par l'API.
 
 ## Commandes
 
@@ -15,10 +17,10 @@ depuis `feature/arazzo`.
 cd tests/UnderwritingOrchestrator.WorkflowTests
 
 # Testcontainers (pas besoin de minion ; les contrats de ../../contracts sont importés au démarrage)
-MICROCKS_IMAGE=microcks-uber:feature-arazzo dotnet test --logger "console;verbosity=detailed"
+dotnet test --logger "console;verbosity=detailed"
 
 # Un seul test, pour la scène
-MICROCKS_IMAGE=microcks-uber:feature-arazzo dotnet test --logger "console;verbosity=detailed" \
+dotnet test --logger "console;verbosity=detailed" \
   --filter "FullyQualifiedName~TheUnderwritingOrchestratorFollowsTheWorkflow"
 
 # Repli : la stack de démo déjà démarrée (Microcks :8080, minion :8082, contrats importés)
@@ -36,7 +38,7 @@ MICROCKS_URL=http://localhost:8080 dotnet test --logger "console;verbosity=detai
 
 Chaque test imprime le verdict de Microcks : les étapes, puis les appels reçus dans la session.
 
-## Ce qui passe (relevé le 2026-10-24)
+## Ce qui passe (relevé le 2026-11-29, sur `v2/arazzo`)
 
 | Test | Acte | Stack de démo | Testcontainers |
 |---|---|---|---|

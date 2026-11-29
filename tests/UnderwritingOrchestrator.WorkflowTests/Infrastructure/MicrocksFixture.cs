@@ -1,16 +1,20 @@
-using Microcks.Testcontainers;
+using System.Net.Http.Headers;
+using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Containers;
 using Xunit;
 
 namespace UnderwritingOrchestrator.WorkflowTests.Infrastructure;
 
 /// <summary>
-/// Microcks for the whole test assembly: a Testcontainers container built from feature/arazzo, or an already
+/// Microcks for the whole test assembly: a Testcontainers container built from v2/arazzo, or an already
 /// running Microcks when MICROCKS_URL is set (the demo stack, contracts imported by scripts/import-contracts.sh).
 /// </summary>
 public sealed class MicrocksFixture : IAsyncLifetime
 {
-    /// <summary>Local uber image built from origin/feature/arazzo (see section 5).</summary>
-    private const string DefaultImage = "microcks-uber:feature-arazzo";
+    /// <summary>Local uber image built from v2/arazzo (distro/uber, see the README of the tests).</summary>
+    private const string DefaultImage = "microcks-uber:v2-arazzo";
+
+    private const ushort HttpPort = 8080;
 
     private static readonly string[] Apis =
     [
@@ -27,17 +31,19 @@ public sealed class MicrocksFixture : IAsyncLifetime
 
     /// <summary>
     /// Microcks-only files: APIMetadata (dispatchers, latency) before APIExamples, so that the examples get their
-    /// dispatch criteria; then the ArazzoSources overlays, which link the sources.
+    /// dispatch criteria; then the ArazzoMetadata (source links), then the ArazzoExamples (expected runs).
     /// </summary>
     private static readonly string[] SecondaryArtifacts =
     [
         .. Apis.Select(api => $"{api}.microcks-metadata.yaml"),
         .. Apis.Select(api => $"{api}.microcks-examples.yaml"),
-        "underwriting.arazzo-sources.yaml", "underwriting-guards.arazzo-sources.yaml",
-        "underwriting-tools.arazzo-sources.yaml",
+        "underwriting.arazzo-metadata.yaml", "underwriting-guards.arazzo-metadata.yaml",
+        "underwriting-tools.arazzo-metadata.yaml",
+        "underwriting.arazzo-examples.yaml", "underwriting-guards.arazzo-examples.yaml",
+        "underwriting-tools.arazzo-examples.yaml",
     ];
 
-    private MicrocksContainer? _container;
+    private IContainer? _container;
 
     /// <summary>Base URL of Microcks, ending with a slash.</summary>
     public Uri BaseUrl { get; private set; } = null!;
@@ -54,16 +60,33 @@ public sealed class MicrocksFixture : IAsyncLifetime
             return;
         }
 
-        _container = new MicrocksBuilder(Environment.GetEnvironmentVariable("MICROCKS_IMAGE") ?? DefaultImage)
-            .WithMainArtifacts(MainArtifacts.Select(Contract).ToArray())             // imported in this order
-            .WithSecondaryArtifacts(SecondaryArtifacts.Select(Contract).ToArray())   // imported in this order
-            // HttpArazzoMinionClient reads @Value("${arazzo-minion.url}") without default, and the uber
-            // config/application.properties does not set it. The environment property source resolves
-            // arazzo-minion.url from ARAZZO_MINION_URL. No minion runs here: only runs would need it.
-            .WithEnvironment("ARAZZO_MINION_URL", "http://arazzo-minion:8082")
+        // Microcks 2.0 no longer logs "Started MicrocksApplication", the line Microcks.Testcontainers 0.3.x waits for: the
+        // container is started here, ready once /api/health answers, then the contracts are imported through the API.
+        // No minion runs here (workflow-minion.url keeps its default): only runs would need it.
+        _container = new ContainerBuilder()
+            .WithImage(Environment.GetEnvironmentVariable("MICROCKS_IMAGE") ?? DefaultImage)
+            .WithPortBinding(HttpPort, true)
+            .WithWaitStrategy(Wait.ForUnixContainer()
+                .UntilHttpRequestIsSucceeded(request => request.ForPort(HttpPort).ForPath("/api/health")))
             .Build();
         await _container.StartAsync();
-        BaseUrl = new Uri(_container.GetHttpEndpoint().AbsoluteUri.TrimEnd('/') + "/");
+        BaseUrl = new Uri($"http://{_container.Hostname}:{_container.GetMappedPublicPort(HttpPort)}/");
+        using var microcks = new HttpClient { BaseAddress = BaseUrl };
+        foreach (var file in MainArtifacts) await Upload(microcks, file, mainArtifact: true);  // in this order
+        foreach (var file in SecondaryArtifacts) await Upload(microcks, file, mainArtifact: false); // in this order
+    }
+
+    /// <summary>POST /api/artifact/upload, as scripts/import-contracts.sh does; fails with the reason Microcks gives.</summary>
+    private static async Task Upload(HttpClient microcks, string fileName, bool mainArtifact)
+    {
+        using var form = new MultipartFormDataContent();
+        var content = new ByteArrayContent(await File.ReadAllBytesAsync(Contract(fileName)));
+        content.Headers.ContentType = MediaTypeHeaderValue.Parse("application/octet-stream");
+        form.Add(content, "file", fileName);
+        using var response = await microcks.PostAsync($"api/artifact/upload?mainArtifact={(mainArtifact ? "true" : "false")}", form);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException(
+                $"{fileName} refused by Microcks ({(int)response.StatusCode}): {await response.Content.ReadAsStringAsync()}");
     }
 
     public async ValueTask DisposeAsync()
@@ -73,7 +96,6 @@ public sealed class MicrocksFixture : IAsyncLifetime
 
     /// <summary>
     /// Base URL of the REST mock of an API, ending with a slash, as the orchestrator expects it.
-    /// Same URL as <c>MicrocksContainer.GetRestMockEndpoint(name, "1.0.0")</c>, plus the trailing slash.
     /// </summary>
     public string RestMock(string apiName) =>
         new Uri(BaseUrl, $"rest/{Uri.EscapeDataString(apiName)}/1.0.0/").AbsoluteUri;

@@ -1767,9 +1767,18 @@ def tools_arazzo():
                          "inseeCityCode": "$steps.companyIdentity.outputs.inseeCityCode"}}]}
 
 
+def write_overlays(document, links):
+    """Writes the ArazzoMetadata (the API each source is) and the ArazzoExamples (expected runs) of an Arazzo
+    document, from its source links and examples."""
+    for kind, suffix, content in (("ArazzoMetadata", "metadata", {"sources": links["sources"]}),
+                                  ("ArazzoExamples", "examples", {"workflows": links["examples"]})):
+        write(f"{document}.arazzo-{suffix}.yaml", {"apiVersion": links["apiVersion"], "kind": kind,
+                                                   "metadata": links["metadata"], **content}, HEADER)
+
+
 def tools_arazzo_sources():
     s2 = "100000002"
-    return {"apiVersion": "mocks.microcks.io/v1alpha1", "kind": "ArazzoSources",
+    return {"apiVersion": "mocks.microcks.io/v1alpha1",
             "metadata": {"name": "Commercial underwriting agent tools", "version": "1.0.0"},
             "sources": overlay_sources(TOOLS_SOURCES),
             "examples": {"climateToolsGoThroughReshapr": {
@@ -1797,7 +1806,7 @@ def guards_arazzo():
 
 def guards_arazzo_sources():
     s3 = "100000003"
-    return {"apiVersion": "mocks.microcks.io/v1alpha1", "kind": "ArazzoSources",
+    return {"apiVersion": "mocks.microcks.io/v1alpha1",
             "metadata": {"name": "Commercial underwriting guards", "version": "1.0.0"},
             "sources": overlay_sources(CONSUMER_SOURCES + [LLM_SOURCE]),
             "examples": {"collectiveProcedureStopsTheAnalyses": {
@@ -1817,7 +1826,7 @@ def arazzo_sources():
     a1, a2, a4 = COMPANIES[s1]["advisor"], COMPANIES[s2]["advisor"], COMPANIES[s4]["advisor"]
     unknown_reco = reco(s9)
     collective_reco = reco(s3)
-    return {"apiVersion": "mocks.microcks.io/v1alpha1", "kind": "ArazzoSources",
+    return {"apiVersion": "mocks.microcks.io/v1alpha1",
             "metadata": {"name": "Commercial underwriting", "version": "1.0.0"},
             "sources": {"underwritingApi": {"name": "Underwriting cases", "version": "1.0.0"},
                         **overlay_sources(CONSUMER_SOURCES)},
@@ -1921,8 +1930,8 @@ if __name__ == "__main__":
     write_api("llm-gateway", llm_gateway())
     write_api("underwriting-cases", underwriting_cases())
     write("underwriting.arazzo.yaml", arazzo(), HEADER)
-    write("underwriting.arazzo-sources.yaml", arazzo_sources(), HEADER)
+    write_overlays("underwriting", arazzo_sources())
     write("underwriting-guards.arazzo.yaml", guards_arazzo(), HEADER)
-    write("underwriting-guards.arazzo-sources.yaml", guards_arazzo_sources(), HEADER)
+    write_overlays("underwriting-guards", guards_arazzo_sources())
     write("underwriting-tools.arazzo.yaml", tools_arazzo(), HEADER)
-    write("underwriting-tools.arazzo-sources.yaml", tools_arazzo_sources(), HEADER)
+    write_overlays("underwriting-tools", tools_arazzo_sources())

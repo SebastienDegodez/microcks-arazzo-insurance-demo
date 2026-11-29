@@ -15,8 +15,9 @@
     <PackageReference Include="xunit.v3" Version="3.2.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.13" />
-    <!-- tire Testcontainers >= 4.15.0 -->
-    <PackageReference Include="Microcks.Testcontainers" Version="0.3.6" />
+    <!-- Microcks 2.0 (Quarkus) ne logue plus « Started MicrocksApplication », la ligne qu'attend Microcks.Testcontainers
+         0.3.x : la fixture démarre le conteneur elle-même et attend /api/health. -->
+    <PackageReference Include="Testcontainers" Version="4.15.0" />
   </ItemGroup>
 
   <ItemGroup>

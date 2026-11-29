@@ -301,8 +301,9 @@ Le mock doit **se comporter comme l'orchestrateur, au temps près** (dispatcher 
 ## Arazzo : vérifier que l'orchestrateur fait le parcours
 
 `contracts/underwriting.arazzo.yaml` (`info.title: Commercial underwriting`, source `underwritingApi` →
-`underwriting-cases.openapi.yaml`) et son overlay `contracts/underwriting.arazzo-sources.yaml`
-(`kind: ArazzoSources`, lien vers `Underwriting cases` 1.0.0, exemples nommés par SIREN).
+`underwriting-cases.openapi.yaml`) et ses overlays `contracts/underwriting.arazzo-metadata.yaml`
+(`kind: ArazzoMetadata`, lien vers `Underwriting cases` 1.0.0) et `contracts/underwriting.arazzo-examples.yaml`
+(`kind: ArazzoExamples`, exemples nommés par SIREN).
 
 Workflows (sous-ensemble supporté : sources openapi, critères simple/regex, actions `retry`/`end` seulement).
 L'attente se fait par `retry` (toutes les 2 s, jusqu'à 150 fois, soit 300 s) **tant que l'action attendue n'est pas

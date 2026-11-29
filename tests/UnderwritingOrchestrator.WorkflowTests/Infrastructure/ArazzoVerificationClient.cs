@@ -26,12 +26,12 @@ public sealed class ArazzoVerificationClient(HttpClient microcks)
     }
 
     /// <summary>
-    /// POST /api/arazzo/sessions → 201 ArazzoSession (Location: /api/arazzo/sessions/{id}); 400 text/plain with the
+    /// POST /api/workflows/sessions → 201 ArazzoSession (Location: /api/workflows/sessions/{id}); 400 text/plain with the
     /// reason (unknown workflow, unknown/invalid/missing input, unknown failure step or example); 404 unknown document.
     /// </summary>
     public async Task<SessionOpening> TryOpenSessionAsync(ArazzoSessionRequest request, CancellationToken ct)
     {
-        using var response = await microcks.PostAsJsonAsync("api/arazzo/sessions", request, Json, ct);
+        using var response = await microcks.PostAsJsonAsync("api/workflows/sessions", request, Json, ct);
         if (response.StatusCode == HttpStatusCode.Created)
             return new((await response.Content.ReadFromJsonAsync<ArazzoSession>(Json, ct))!, null);
         var body = await response.Content.ReadAsStringAsync(ct);
@@ -43,21 +43,21 @@ public sealed class ArazzoVerificationClient(HttpClient microcks)
         };
     }
 
-    /// <summary>POST /api/arazzo/sessions/{id}/verification → 200 WorkflowResult (origin SESSION); 404 unknown session.</summary>
+    /// <summary>POST /api/workflows/sessions/{id}/verification → 200 WorkflowResult (origin SESSION); 404 unknown session.</summary>
     public async Task<WorkflowResult> VerifyAsync(string sessionId, CancellationToken ct)
     {
-        using var response = await microcks.PostAsync($"api/arazzo/sessions/{Uri.EscapeDataString(sessionId)}/verification", null, ct);
+        using var response = await microcks.PostAsync($"api/workflows/sessions/{Uri.EscapeDataString(sessionId)}/verification", null, ct);
         await EnsureSuccessAsync(response, "verify the session", ct);
         return (await response.Content.ReadFromJsonAsync<WorkflowResult>(Json, ct))!;
     }
 
     /// <summary>
-    /// DELETE /api/arazzo/sessions/{id} → 204, or 404 unknown session. Afterwards the session records and injects
+    /// DELETE /api/workflows/sessions/{id} → 204, or 404 unknown session. Afterwards the session records and injects
     /// nothing, and stays verifiable for the retention delay. Best effort: never hides the test's own failure.
     /// </summary>
     public async Task CloseAsync(string sessionId)
     {
-        try { using var _ = await microcks.DeleteAsync($"api/arazzo/sessions/{Uri.EscapeDataString(sessionId)}"); }
+        try { using var _ = await microcks.DeleteAsync($"api/workflows/sessions/{Uri.EscapeDataString(sessionId)}"); }
         catch (HttpRequestException) { /* the session expires on its own (max-open-duration) */ }
     }
 
@@ -65,13 +65,13 @@ public sealed class ArazzoVerificationClient(HttpClient microcks)
 
     /// <summary>
     /// LaunchWorkflowRun then GetWorkflowRun until it is no longer IN_PROGRESS:
-    /// POST /api/arazzo/documents/{documentId}/workflows/{workflowId}/runs, then GET /api/arazzo/runs/{runId}.
+    /// POST /api/workflows/documents/{documentId}/workflows/{workflowId}/runs, then GET /api/workflows/runs/{runId}.
     /// documentId accepts "{title}:{version}".
     /// </summary>
     public async Task<WorkflowResult> RunAndWaitAsync(
         string documentId, string workflowId, object runRequest, TimeSpan timeout, CancellationToken ct)
     {
-        var path = $"api/arazzo/documents/{Uri.EscapeDataString(documentId)}/workflows/{Uri.EscapeDataString(workflowId)}/runs";
+        var path = $"api/workflows/documents/{Uri.EscapeDataString(documentId)}/workflows/{Uri.EscapeDataString(workflowId)}/runs";
         using var launched = await microcks.PostAsJsonAsync(path, runRequest, Json, ct);
         await EnsureSuccessAsync(launched, $"run {workflowId}", ct);
         var run = (await launched.Content.ReadFromJsonAsync<WorkflowResult>(Json, ct))!;
@@ -80,7 +80,7 @@ public sealed class ArazzoVerificationClient(HttpClient microcks)
         while (run.Status == "IN_PROGRESS" && DateTime.UtcNow < deadline)
         {
             await Task.Delay(TimeSpan.FromSeconds(2), ct);
-            run = (await microcks.GetFromJsonAsync<WorkflowResult>($"api/arazzo/runs/{run.Id}", Json, ct))!;
+            run = (await microcks.GetFromJsonAsync<WorkflowResult>($"api/workflows/runs/{run.Id}", Json, ct))!;
         }
         return run;
     }

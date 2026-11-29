@@ -10,7 +10,8 @@
 # <api>.microcks-metadata.yaml (APIMetadata: dispatcher, rules, latency) and <api>.microcks-examples.yaml
 # (APIExamples: named request/response pairs), both secondary artifacts, metadata first so that the examples get
 # their dispatch criteria. Selecting an OpenAPI file re-imports its two Microcks files too. The Arazzo documents are
-# main artifacts; their ArazzoSources overlays are secondary artifacts, imported last.
+# main artifacts; their ArazzoMetadata (source links) and ArazzoExamples (expected runs) are secondary artifacts,
+# imported last.
 set -euo pipefail
 
 MICROCKS_URL="${MICROCKS_URL:-http://localhost:8080}"
@@ -34,9 +35,12 @@ SECONDARY_ARTIFACTS=()
 for api in "${APIS[@]}"; do SECONDARY_ARTIFACTS+=("${api}.microcks-metadata.yaml"); done
 for api in "${APIS[@]}"; do SECONDARY_ARTIFACTS+=("${api}.microcks-examples.yaml"); done
 SECONDARY_ARTIFACTS+=(
-  underwriting.arazzo-sources.yaml
-  underwriting-guards.arazzo-sources.yaml
-  underwriting-tools.arazzo-sources.yaml
+  underwriting.arazzo-metadata.yaml
+  underwriting-guards.arazzo-metadata.yaml
+  underwriting-tools.arazzo-metadata.yaml
+  underwriting.arazzo-examples.yaml
+  underwriting-guards.arazzo-examples.yaml
+  underwriting-tools.arazzo-examples.yaml
 )
 
 upload() {
