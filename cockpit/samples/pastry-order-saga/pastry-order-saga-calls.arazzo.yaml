@@ -1,0 +1,142 @@
+arazzo: 1.0.1
+info:
+  title: Pastry order saga calls
+  version: 1.0.0
+  summary: The calls the saga must make to its dependencies, in their order, with the data each one passes on.
+  description: |
+    Consumer side of the Pastry order saga. Each step is a call the application makes to a dependency mocked by
+    Microcks. Verified in a session, it checks that the saga reserves, pays, then delivers a paid order, and that it
+    releases the reservation it got when the payment is refused. Pastry delivery is linked in both workflows: a
+    delivery scheduled after a refused payment is an unexpected call.
+sourceDescriptions:
+  - name: stockApi
+    url: ./pastry-stock.openapi.yaml
+    type: openapi
+  - name: paymentApi
+    url: ./payment.openapi.yaml
+    type: openapi
+  - name: deliveryApi
+    url: ./delivery.openapi.yaml
+    type: openapi
+workflows:
+  - workflowId: sagaReservesPaysThenDelivers
+    summary: A paid order is reserved, then paid with the card of the order, then delivered.
+    inputs:
+      type: object
+      properties:
+        pastry:
+          type: string
+        quantity:
+          type: integer
+        card:
+          type: string
+      required:
+        - pastry
+        - quantity
+        - card
+    steps:
+      - stepId: reserve
+        operationId: $sourceDescriptions.stockApi.reservePastries
+        requestBody:
+          contentType: application/json
+          payload:
+            pastry: ''
+            quantity: 0
+          replacements:
+            - target: /pastry
+              value: $inputs.pastry
+            - target: /quantity
+              value: $inputs.quantity
+        successCriteria:
+          - condition: $statusCode == 201
+        outputs:
+          reservationId: $response.body#/reservationId
+      - stepId: pay
+        operationId: $sourceDescriptions.paymentApi.authorizePayment
+        requestBody:
+          contentType: application/json
+          payload:
+            amount: 5.0
+            card: ''
+          replacements:
+            - target: /card
+              value: $inputs.card
+        successCriteria:
+          - condition: $statusCode == 201
+        outputs:
+          paymentId: $response.body#/paymentId
+      - stepId: deliver
+        operationId: $sourceDescriptions.deliveryApi.scheduleDelivery
+        requestBody:
+          contentType: application/json
+          payload:
+            orderId: ord-1001
+            pastry: ''
+            quantity: 0
+          replacements:
+            - target: /pastry
+              value: $inputs.pastry
+            - target: /quantity
+              value: $inputs.quantity
+        successCriteria:
+          - condition: $statusCode == 201
+        outputs:
+          deliveryId: $response.body#/deliveryId
+    outputs:
+      reservationId: $steps.reserve.outputs.reservationId
+      paymentId: $steps.pay.outputs.paymentId
+      deliveryId: $steps.deliver.outputs.deliveryId
+  - workflowId: refusedPaymentReleasesTheReservation
+    summary: A refused payment releases the reservation made for the order, and no delivery is scheduled.
+    inputs:
+      type: object
+      properties:
+        pastry:
+          type: string
+        quantity:
+          type: integer
+        card:
+          type: string
+      required:
+        - pastry
+        - quantity
+        - card
+    steps:
+      - stepId: reserve
+        operationId: $sourceDescriptions.stockApi.reservePastries
+        requestBody:
+          contentType: application/json
+          payload:
+            pastry: ''
+            quantity: 0
+          replacements:
+            - target: /pastry
+              value: $inputs.pastry
+            - target: /quantity
+              value: $inputs.quantity
+        successCriteria:
+          - condition: $statusCode == 201
+        outputs:
+          reservationId: $response.body#/reservationId
+      - stepId: pay
+        operationId: $sourceDescriptions.paymentApi.authorizePayment
+        requestBody:
+          contentType: application/json
+          payload:
+            amount: 5.0
+            card: ''
+          replacements:
+            - target: /card
+              value: $inputs.card
+        successCriteria:
+          - condition: $statusCode == 402
+      - stepId: release
+        operationId: $sourceDescriptions.stockApi.releaseReservation
+        parameters:
+          - name: id
+            in: path
+            value: $steps.reserve.outputs.reservationId
+        successCriteria:
+          - condition: $statusCode == 204
+    outputs:
+      reservationId: $steps.reserve.outputs.reservationId

@@ -1,0 +1,72 @@
+openapi: 3.0.3
+info:
+  title: Pastry stock
+  version: 1.0.0
+  description: |
+    Reserves pastries for an order, and releases a reservation when the order cannot go on. Played by a Microcks mock
+    in the Pastry order saga demo.
+paths:
+  /reservations:
+    post:
+      operationId: reservePastries
+      summary: Reserve pastries for an order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservationRequest'
+            examples:
+              eclairs:
+                value:
+                  pastry: Eclair Cafe
+                  quantity: 2
+      responses:
+        '201':
+          description: The pastries are reserved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+              examples:
+                eclairs:
+                  value:
+                    reservationId: res-1001
+  /reservations/{id}:
+    delete:
+      operationId: releaseReservation
+      summary: Release a reservation (compensation)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          examples:
+            eclairs:
+              value: res-1001
+      responses:
+        '204':
+          description: The reservation is released
+          x-microcks-refs:
+            - eclairs
+components:
+  schemas:
+    ReservationRequest:
+      type: object
+      required:
+        - pastry
+        - quantity
+      properties:
+        pastry:
+          type: string
+        quantity:
+          type: integer
+          minimum: 1
+    Reservation:
+      type: object
+      required:
+        - reservationId
+      properties:
+        reservationId:
+          type: string

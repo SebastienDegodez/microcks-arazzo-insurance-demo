@@ -1,0 +1,1000 @@
+[
+  {
+    "theme": "Comment ça marche",
+    "question": "Comment un document Arazzo est-il importé ?",
+    "answer": "Il y a quatre entrées : l'upload, le download par URL, un job Importers (S19) et la boîte d'import de l'UI (S14).\nLe document est détecté par son contenu (clé racine arazzo, ou kind: ArazzoSources pour l'overlay), puis lu par le kernel partagé. Il est refusé en bloc s'il sort du sous-ensemble supporté. Sinon, il est stocké en upsert par titre et version.\nLa boîte d'import lie les sources choisies. Le job lie celles qu'il reconnaît, seulement si le document n'a pas encore d'overlay. L'upload et le download ne lient rien.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/web/UploadArtifactController.java:201-213",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoDocumentService.java:103-124",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoDocumentService.java:143-185",
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoDocumentReader.java:39-50",
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoSubset.java:68-80",
+      "webapp/src/main/java/io/github/microcks/service/JobService.java:108-146",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoImportService.java:159-181",
+      "webapp/src/main/java/io/github/microcks/web/ArazzoDocumentController.java:66-88"
+    ]
+  },
+  {
+    "theme": "Comment ça marche",
+    "question": "Comment les sources d'un workflow sont-elles liées aux APIs Microcks ?",
+    "answer": "Par un overlay ArazzoSources : un artefact secondaire comme APIExamples, avec metadata.name et metadata.version égaux au titre et à la version du document, une table sourceName -> {name, version}, et depuis S20 une section examples.\nLa résolution se fait à la lecture : de l'overlay au Service par nom et version, puis aux opérations trouvées par operationId dans le contrat principal. C'est OpenAPI, ou AsyncAPI (opérations et channels) depuis S28.\nLe relink depuis l'UI (S19) passe par POST /api/arazzo/documents/{id}/analysis, puis PUT /api/arazzo/documents/{id}/sources, qui remplace les sources et garde les exemples.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/service/ArazzoDocumentService.java:257-298",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoDocumentService.java:447-492",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoDocumentService.java:494-545",
+      "webapp/src/main/java/io/github/microcks/web/ArazzoDocumentController.java:94-121",
+      "arazzo-insurance-demo:cockpit/samples/pastry-scenarios/pastry-scenarios.arazzo-sources.yaml"
+    ]
+  },
+  {
+    "theme": "Comment ça marche",
+    "question": "Que se passe-t-il quand on lance un run sur les mocks ?",
+    "answer": "POST /api/arazzo/documents/{doc}/workflows/{wf}/runs ({doc} = id, ou titre:version) refuse un workflow qui a des steps AsyncAPI (« Async steps cannot be run yet »), qui n'est pas exécutable, ou dont un input manque.\nSinon il crée un WorkflowResult à IN_PROGRESS, target MOCKS, numéroté par document, avec la base URL /rest/{api}/{version} encodée.\nLa webapp poste ensuite le run au minion (POST /api/runs, réponse 202). Le minion exécute les steps sur un thread virtuel, rapporte chaque step puis l'outcome. Ses appels aux mocks portent un baggage W3C (run, workflow, step, tentative) lu par Live Traces (S29).\nL'UI interroge le run toutes les 2 s.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/web/ArazzoRunController.java:58-74",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRunService.java:273-331",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRunService.java:352-357",
+      "webapp/src/main/java/io/github/microcks/service/HttpArazzoMinionClient.java:42-49",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/RunResource.java:46-52",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/ArazzoRunManager.java:44-64",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/WorkflowRunner.java:93-131",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/WorkflowRunner.java:312-316",
+      "webapp/src/main/webapp/src/app/pages/workflows/workflow-run/workflow-run.page.ts:40"
+    ]
+  },
+  {
+    "theme": "Comment ça marche",
+    "question": "Quel est le contrat JSON entre la webapp et le minion ?",
+    "answer": "Aller : POST /api/runs {runId, workflowId, arazzoDocument, inputs, sources{name:{baseUrl, operations{opId:{method,path}}, openApiContract?, openApiContractBaseUrl?}}, timeoutMS, secret?, validateSchema}.\nRetour : POST /api/arazzo/runs/{runId}/steps {index, stepId, operation, status, statusCode, elapsedTime, criteria[{condition, values, held}], outputs, request, response, message, parameters, outputOrigins}, puis POST /api/arazzo/runs/{runId}/outcome {status, outputs, elapsedTime, message}.\nUne fixture JSON identique dans les deux modules est vérifiée des deux côtés.",
+    "refs": [
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/client/dto/RunRequestDTO.java:40-41",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/client/dto/SourceDTO.java:31-32",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/client/dto/StepReportDTO.java:40-42",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/client/dto/RunOutcomeDTO.java:30",
+      "minions/arazzo/src/test/resources/io/github/microcks/minion/arazzo/contract/arazzo-minion-contract.json",
+      "webapp/src/test/resources/io/github/microcks/service/arazzo/arazzo-minion-contract.json"
+    ]
+  },
+  {
+    "theme": "Comment ça marche",
+    "question": "Comment un run contre une implémentation diffère-t-il d'un run sur les mocks ?",
+    "answer": "On passe implementations {sourceName: baseUrl} : une URL http(s) absolue pour chaque source liée du document, même celles que le workflow n'appelle pas. On peut ajouter secretName, résolu par nom comme pour les tests. Le run porte target: IMPLEMENTATIONS.\nLes valeurs du secret sont appliquées par le minion et masquées en <value-from-secret> dans les échanges rapportés. Les redirections ne sont jamais suivies. Ces appels ne portent pas le baggage Live Traces, réservé aux mocks.\nAvec validateSchema, le contrat OpenAPI est envoyé, et une réponse non conforme fait échouer le step.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRunService.java:359-398",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/RunSecret.java:37-73",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/JdkHttpTransport.java:30",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/WorkflowRunner.java:218-224",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/WorkflowRunner.java:312-316"
+    ]
+  },
+  {
+    "theme": "Comment ça marche",
+    "question": "Où sont stockés les échanges HTTP d'un run, et comment l'UI les lit-elle ?",
+    "answer": "Comme pour les tests : en Request/Response, sous testCaseId = runId + \"-\" + index du step. La vérification d'une session (S15) range de même chaque appel reçu, sous l'id du résultat + \"-\" + index.\nL'UI les relit par l'endpoint existant GET /api/tests/{id}/messages/{testCaseId}, qui ignore l'id du test.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRunService.java:450-481",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionService.java:349-352",
+      "webapp/src/main/webapp/src/app/services/arazzo-run.service.ts:76-79",
+      "webapp/src/main/java/io/github/microcks/web/TestController.java:148-157"
+    ]
+  },
+  {
+    "theme": "Comment ça marche",
+    "question": "Comment fonctionnent les exemples enregistrés (S20) ?",
+    "answer": "Les exemples sont décrits dans la section examples de l'overlay, par workflow, et validés contre le workflow à l'import. Un exemple donne des inputs et, au choix, des outputs attendus, un statut exact et des outputs par step, et un stopsAt.\nOn en joue un (champ example du run), ou tous (POST …/examples/runs ; un refus ne bloque pas les autres).\nLe jugement a lieu à la fin du run. Le run garde son statut, et le verdict de l'exemple est stocké à part dans le WorkflowResult. S20 est mergée dans feature/arazzo.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/service/ArazzoExamplesReader.java:60-80",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRunService.java:212-255",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoExampleJudge.java:65",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoExampleJudge.java:75",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRunService.java:504-509",
+      "webapp/src/main/java/io/github/microcks/web/ArazzoRunController.java:85-97"
+    ]
+  },
+  {
+    "theme": "Comment ça marche",
+    "question": "Comment marchent retry et end (S21) ?",
+    "answer": "Seuls onSuccess et onFailure de type retry ou end sont acceptés. Sont refusés : goto, les actions réutilisables (reference), successActions et failureActions au niveau du workflow, et un retry en action de succès.\nChaque tentative a son propre slot et son propre échange. La première action dont les critères tiennent s'applique. retryLimit vaut 1 par défaut, et le délai est le minimum de retryAfter et du timeout.\nLes steps non atteints restent NOT_RUN. Un end termine en SUCCESS avec les outputs disponibles.",
+    "refs": [
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoSubset.java:37-38",
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoSubset.java:148-157",
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoSubset.java:264-280",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/WorkflowRunner.java:105-131",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/WorkflowRunner.java:155-175",
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoWorkflowReader.java:119",
+      "webapp/src/test/java/io/github/microcks/service/ArazzoStepActionsTest.java"
+    ]
+  },
+  {
+    "theme": "Comment ça marche",
+    "question": "Comment Microcks dit-il quel exemple manque aux mocks (S10) ?",
+    "answer": "Sur un step FAILED d'un run contre les mocks, Microcks retrouve l'opération sous la forme METHOD path et lit son dispatcher (URI_PARTS, URI_PARAMS, URI_ELEMENTS, y compris derrière un FALLBACK). Il en déduit les critères de dispatch attendus et l'exemple manquant.\nDispatchCriteriaHelper est réutilisé, sans être modifié.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/service/ArazzoMockCoherenceService.java:80-118"
+    ]
+  },
+  {
+    "theme": "Comment ça marche",
+    "question": "Comment se déroule une session de vérification côté consommateur (S15) ?",
+    "answer": "Le test ouvre une session : POST /api/arazzo/sessions {documentId (id ou titre:version), workflowId, inputs?, failures?}. Réponse 201 avec la session, 404 si le document n'existe pas, 400 en texte si le workflow est inconnu, non exécutable, ou si un input ou une panne est invalide.\nL'application appelle ensuite les mocks en nommant la session ; chaque appel est enregistré avec sa requête et la réponse du mock.\nPOST /api/arazzo/sessions/{id}/verification rend le verdict : un WorkflowResult target MOCKS, origin SESSION, numéroté avec les runs du document. DELETE /api/arazzo/sessions/{id} la ferme (204).\nChaque appel à verification crée un nouveau résultat dans l'historique.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/web/ArazzoSessionController.java:62-95",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionService.java:154-193",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionService.java:237-288",
+      "commons/model/src/main/java/io/github/microcks/domain/WorkflowRunOrigin.java:22-29"
+    ]
+  },
+  {
+    "theme": "Comment ça marche",
+    "question": "Comment un appel aux mocks est-il rattaché à une session, et quels protocoles sont couverts ?",
+    "answer": "Par le header x-microcks-session, sinon par l'entrée microcks-session du baggage W3C. Il n'y a pas de repli dans l'URL.\nREST : l'appel est enregistré, et la session peut changer la réponse (S16, S17). gRPC : la métadonnée est lue et l'appel enregistré, mais la réponse n'est pas modifiée ; un step Arazzo appelle une opération OpenAPI, donc un appel gRPC ne correspond à aucun step.\nGraphQL, SOAP et l'async (minions/async n'est pas modifié) ne sont pas enregistrés.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/util/tracing/ArazzoSessionCarrier.java:25-53",
+      "webapp/src/main/java/io/github/microcks/web/MockControllerCommons.java:418-422",
+      "webapp/src/main/java/io/github/microcks/web/ArazzoSessionRecorder.java:71-129",
+      "webapp/src/main/java/io/github/microcks/web/GrpcServerCallHandler.java:224",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionVerifier.java:327-331"
+    ]
+  },
+  {
+    "theme": "Comment ça marche",
+    "question": "Comment la vérification juge-t-elle les appels d'une session ?",
+    "answer": "Chaque step prend le premier appel, dans l'ordre de réception, à son opération (même API, méthode et path template) qu'aucun step précédent n'a pris. Un step sans appel est « missing ».\nPuis, pour chaque appel : l'ordre (les appels des prérequis du step doivent être arrivés avant), les valeurs issues d'expressions (comparées aux inputs et aux outputs des steps précédents, lus dans les réponses des mocks), et la conformité de la requête au contrat OpenAPI.\nUn appel à une opération liée qu'aucun step n'attend fait échouer, comme des appels non enregistrés au-delà de max-calls. Les successCriteria ne sont pas évalués dans une session.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionVerifier.java:45-53",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionVerifier.java:97-141",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionVerifier.java:161",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRequestConformance.java:29-36",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionService.java:274-282"
+    ]
+  },
+  {
+    "theme": "Comment ça marche",
+    "question": "Combien de temps une session et ses appels sont-ils gardés ?",
+    "answer": "ArazzoSession et ArazzoSessionCall portent un expireAt avec un index TTL Mongo (expireAfterSeconds = 0), créé au démarrage.\nOuverte, une session expire après arazzo.sessions.max-open-duration (3600 s). Fermée, elle et ses appels sont repoussés à arazzo.sessions.retention (600 s). Au-delà de arazzo.sessions.max-calls (1000), les appels ne sont plus enregistrés mais comptés, et la vérification échoue.\nLe compteur est incrémenté dans Mongo (findAndModify) : deux appels simultanés ont deux index distincts.\nLe verdict, lui, est un WorkflowResult sans TTL : il reste dans l'historique.",
+    "refs": [
+      "commons/model/src/main/java/io/github/microcks/domain/ArazzoSession.java:50-51",
+      "commons/model/src/main/java/io/github/microcks/domain/ArazzoSessionCall.java:36-41",
+      "webapp/src/main/java/io/github/microcks/config/MongoConfiguration.java:74-79",
+      "webapp/src/main/resources/config/application.properties:33-37",
+      "webapp/src/main/java/io/github/microcks/repository/ArazzoSessionRepositoryImpl.java:46-71"
+    ]
+  },
+  {
+    "theme": "Comment ça marche",
+    "question": "Comment les mocks restent-ils cohérents le long d'un workflow (S16) ?",
+    "answer": "Dans une session ouverte, l'appel est rattaché au premier step de son opération pas encore répondu (sinon au dernier). Le mock répond avec l'exemple dispatché, ou à défaut le premier exemple de succès de l'opération.\nLa réponse est remplie en lisant le step à l'envers : là où le step place un paramètre ou une valeur de body, l'exemple de requête a une valeur ; les endroits de la réponse qui portent cette même valeur reçoivent la valeur envoyée par l'application, sinon celle de l'expression du step.\nLes outputs de chaque step répondu sont gardés dans le state store de l'API, sous arazzo-session:{id}:{stepId}, et expirent avec la session.\nREST uniquement ; un body non JSON est rendu tel quel.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionAnswerService.java:93-143",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionAnswerService.java:192-194",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionAnswerService.java:234-239",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionAnswerFiller.java:30-71",
+      "webapp/src/main/java/io/github/microcks/web/RestInvocationProcessor.java:193"
+    ]
+  },
+  {
+    "theme": "Comment ça marche",
+    "question": "Comment fait-on échouer un step sur les mocks pour tester une compensation (S17) ?",
+    "answer": "À l'ouverture : failures {stepId: nomDExemple}. Le step et l'exemple sont vérifiés tout de suite, sinon 400 « Cannot make step `x` fail: … ».\nTant que la session est ouverte, un appel REST qui la nomme et vise l'opération de ce step reçoit cet exemple existant (statut, headers, contenu rendu et délai comme un exemple normal), sans dispatch. Hors session ou après fermeture, le mock répond comme d'habitude.\nLa compensation se décrit comme un workflow à part (dans la fixture : placeOrderSaga et compensatePaymentRefused) ; on ouvre la session sur lui. S17 fait aussi échouer le verdict sur tout appel à une opération liée qu'aucun step n'attend, par exemple une saga qui continue après le refus.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionFailures.java:67-104",
+      "commons/model/src/main/java/io/github/microcks/domain/ArazzoInjectedFailure.java",
+      "webapp/src/main/java/io/github/microcks/web/RestController.java:301-308",
+      "webapp/src/main/java/io/github/microcks/web/RestInvocationProcessor.java:287",
+      "webapp/src/test/resources/io/github/microcks/service/arazzo/saga-compensation.arazzo.yaml:21-129"
+    ]
+  },
+  {
+    "theme": "Comment ça marche",
+    "question": "Que change dependsOn (Arazzo 1.1, S30) ?",
+    "answer": "Un dependsOn de step est accepté en 1.1, refusé en 1.0. Règle « dependsOn relaxes » : sans dependsOn, un step vient après tous les steps listés avant lui ; avec, seulement après ceux qu'il nomme et ceux dont il utilise les outputs.\nÀ l'import sont refusés : une dépendance vers un autre workflow, un step inconnu, soi-même, un cycle, et un prérequis listé après le step (« Unsupported step order »).\nLe minion exécute toujours dans l'ordre de la liste. La règle sert à la vérification des sessions et s'affiche dans le détail et le diagramme. Le dependsOn de workflow reste refusé.",
+    "refs": [
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoStepOrder.java:24-37",
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoStepOrder.java:102-180",
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoSubset.java:37-38",
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoSubset.java:182-193",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionVerifier.java:112",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoWorkflowService.java:202"
+    ]
+  },
+  {
+    "theme": "Comment ça marche",
+    "question": "Que fait la Mock URL d'un workflow (S27) ?",
+    "answer": "POST /arazzo/{titre}/{version}/{workflowId} avec les inputs en JSON (+ pour un espace dans le titre). Microcks lance un run sur les mocks (origin MOCK_URL), par le minion, et attend sa fin en relisant le run toutes les 50 ms, jusqu'à arazzo.mock-url.timeout (30 s par défaut).\nRéponses : 200 avec exactement les outputs ; en échec, le statut d'erreur du mock du step en échec, sinon 502 ; 504 si le run n'a pas fini ; 404 document ou workflow inconnu ; 400 inputs invalides. Le header X-Microcks-Arazzo-Run-Id donne le run.\nComme /rest/**, /arazzo/** est en permitAll, avec CORS.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/web/ArazzoMockUrlController.java:64-74",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoMockUrlService.java:43-52",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoMockUrlService.java:72-143",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRunService.java:190-197",
+      "webapp/src/main/java/io/github/microcks/config/SecurityConfiguration.java:64",
+      "webapp/src/main/java/io/github/microcks/config/WebConfiguration.java:80"
+    ]
+  },
+  {
+    "theme": "Comment ça marche",
+    "question": "Comment Live Traces sait-il qu'un appel aux mocks vient d'un run (S29) ?",
+    "answer": "Le minion ajoute au baggage W3C de chaque appel vers les mocks microcks-arazzo-run, -workflow, -step et -attempt, après le baggage propre du step. Rien n'est ajouté vers une implémentation.\nLe contrôleur REST lit ce baggage et pose les attributs arazzo.run.id, arazzo.workflow.id, arazzo.step.id, arazzo.attempt et arazzo.via=run sur le span et l'événement de réception.\nLive Traces affiche une puce Arazzo, workflow · step · attempt, et un lien « View run ». Chaque appel garde sa propre trace : le baggage marque, il ne relie pas. REST seulement.",
+    "refs": [
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/RunBaggage.java:20-48",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/WorkflowRunner.java:313-316",
+      "webapp/src/main/java/io/github/microcks/util/tracing/ArazzoTraceAttributes.java:64-85",
+      "webapp/src/main/java/io/github/microcks/util/tracing/CommonAttributes.java:90-99",
+      "webapp/src/main/java/io/github/microcks/web/RestController.java:146-160",
+      "webapp/src/main/webapp/src/app/components/live-traces/trace-group-list/trace-group-list.component.ts:213-230"
+    ]
+  },
+  {
+    "theme": "Comment ça marche",
+    "question": "Comment une CI lance-t-elle un run sans l'UI (S14) ?",
+    "answer": "POST /api/arazzo/documents/{titre:version}/workflows/{wf}/runs : le document peut être désigné par son titre et sa version. Corps : inputs, timeout, implementations {source: baseUrl}, secretName, validateSchema, example.\nRéponse 201 avec le run et son Location, 400 en texte avec la raison, 404 si le document n'existe pas ; on lit ensuite GET /api/arazzo/runs/{id}.\nContre les implémentations, chaque source liée doit avoir une URL http(s) absolue, sinon « … cannot run against implementations: no base URL for source x ».\nLe refus « Ambiguous operationId x: the document has several source descriptions » vient de l'import, pas du run : avec plusieurs sources, un operationId doit être qualifié par $sourceDescriptions.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/web/ArazzoRunController.java:59-75",
+      "webapp/src/main/java/io/github/microcks/web/dto/ArazzoRunLaunchDTO.java",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRunService.java:358-383",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoDocumentService.java:209-216",
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoSubset.java:286-297",
+      "api/microcks-openapi-v1.16.yaml"
+    ]
+  },
+  {
+    "theme": "Impact sur le code existant",
+    "question": "Combien de code existant as-tu modifié ?",
+    "answer": "38 fichiers existants, +808 / −82 (vs origin/master, merge-base 3ecdbe17) : la production fait +661 / −80 sur 35 fichiers, les tests +147 / −2 sur 3 fichiers.\nLe reste est ajouté : 431 fichiers et 55 286 lignes. Production : 209 fichiers et 19 335 lignes, dont 12 544 de Java. Tests (Java, ressources, specs Angular, test-data) : 221 fichiers et 32 597 lignes. Plus la description d'API v1.16 : 3 354 lignes.\nLes samples ne sont pas dans le repo : ils vivent dans cockpit/samples de la démo.",
+    "refs": [
+      "git diff --diff-filter=M --numstat origin/master...origin/feature/arazzo",
+      "git diff --diff-filter=A --numstat origin/master...origin/feature/arazzo",
+      "api/microcks-openapi-v1.16.yaml"
+    ]
+  },
+  {
+    "theme": "Impact sur le code existant",
+    "question": "Qu'est-ce qui change dans UploadArtifactController ?",
+    "answer": "Un document Arazzo ou un overlay est intercepté avant les importeurs d'API, à l'upload comme au download.\nRisque moyen : chaque artefact est relu en entier puis parsé en YAML jusqu'à deux fois de plus (document, puis overlay), et une clé racine arazzo détourne l'import.\nCe chemin ne lie pas les sources, contrairement au job et à la boîte d'import.\nCouvert par UploadArtifactControllerTest (mock ajouté) et IT, ArazzoDocumentUploadIT, ArazzoDownloadIT et ArazzoSourcesUploadIT.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/web/UploadArtifactController.java:106-109",
+      "webapp/src/main/java/io/github/microcks/web/UploadArtifactController.java:156-159",
+      "webapp/src/main/java/io/github/microcks/web/UploadArtifactController.java:201-222"
+    ]
+  },
+  {
+    "theme": "Impact sur le code existant",
+    "question": "Qu'est-ce qui change dans JobService, donc dans tous les Importers ?",
+    "answer": "importRepository télécharge, lit le contenu, puis aiguille vers l'import Arazzo, l'import de l'overlay ou l'import de services existant. Le job garde un arazzoDocumentRef (nouveau champ d'ImportJob), affiché sous son URL.\nDette : le téléchargement de ServiceService.importServiceDefinition(String, …) est dupliqué, et cette surcharge n'a plus d'appelant en production.\nCouvert par ArazzoImportersTest, y compris un job qui pointe toujours vers une API, une URL non téléchargeable et un chemin invalide.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/service/JobService.java:108-155",
+      "webapp/src/main/java/io/github/microcks/service/ServiceService.java:162-190",
+      "commons/model/src/main/java/io/github/microcks/domain/ImportJob.java:48",
+      "webapp/src/test/java/io/github/microcks/service/ArazzoImportersTest.java:245",
+      "webapp/src/test/java/io/github/microcks/service/ArazzoImportersTest.java:259"
+    ]
+  },
+  {
+    "theme": "Impact sur le code existant",
+    "question": "Les validateurs JsonSchemaValidator et OpenAPISchemaValidator peuvent-ils régresser ?",
+    "answer": "Probabilité faible, mais c'est un chemin chaud : les tests de contrat OpenAPI et la validation des requêtes sur les mocks y passent.\nvalidateJson et validateJsonMessage (OpenAPI et Swagger) délèguent aux nouvelles variantes WithPointers. Les messages, leur ordre et la conversion OpenAPI vers JSON Schema sont les mêmes. OpenAPITestRunner délègue maintenant à OpenAPIResponseValidator (nouveau, commons/util), que le minion réutilise.\nSeul écart repéré : une réponse Swagger 2 sans schema, qui levait une ClassCastException, rend maintenant la violation « schemaPathPointer does not represent… ».\nLes tests existants sont inchangés. OpenAPISchemaViolationsTest, SwaggerSchemaViolationsTest et OpenAPIResponseValidatorTest s'ajoutent.",
+    "refs": [
+      "commons/util/src/main/java/io/github/microcks/util/JsonSchemaValidator.java:170-213",
+      "commons/util/src/main/java/io/github/microcks/util/openapi/OpenAPISchemaValidator.java:171-301",
+      "commons/util/src/main/java/io/github/microcks/util/openapi/SwaggerSchemaValidator.java:72-119",
+      "commons/util/src/main/java/io/github/microcks/util/openapi/OpenAPIResponseValidator.java",
+      "webapp/src/main/java/io/github/microcks/util/openapi/OpenAPITestRunner.java:149-181",
+      "webapp/src/main/java/io/github/microcks/web/RestController.java:265-278"
+    ]
+  },
+  {
+    "theme": "Impact sur le code existant",
+    "question": "Qu'as-tu changé dans pom.xml, la CI et application.properties ?",
+    "answer": "pom.xml : un module minions/arazzo.\ncommons/util/pom.xml : ArchUnit 1.5.1, en scope test.\nbuild-verify.yml : le minion est packagé avant les IT webapp, puis ses propres IT sont lancées.\napplication.properties : arazzo-minion.url, alimenté par ARAZZO_MINION_URL (défaut localhost:8082), et trois réglages des sessions de vérification (S15) : arazzo.sessions.max-open-duration (3600 s), arazzo.sessions.retention (600 s) et arazzo.sessions.max-calls (1000), chacun surchargeable par variable d'environnement.",
+    "refs": [
+      "pom.xml:15",
+      "commons/util/pom.xml:37",
+      "commons/util/pom.xml:99-104",
+      ".github/workflows/build-verify.yml:131-139",
+      "webapp/src/main/resources/config/application.properties:32-37"
+    ]
+  },
+  {
+    "theme": "Impact sur le code existant",
+    "question": "Qu'as-tu touché côté Angular existant ?",
+    "answer": "Quatre routes /workflows (celles des runs sont déclarées avant /workflows/:documentId/:workflowId), une entrée de navigation, et sous l'URL d'un job Importers le document Arazzo importé et ses sources non liées.\nLa page d'une API liste les workflows qui l'utilisent, avec un marqueur « never run », et compte les workflows par opération. Une erreur y est ignorée, et la page reste alors inchangée.\nLive Traces (S29) : trace-group-list affiche une puce Arazzo, le workflow, le step et la tentative lus dans les attributs arazzo.* du span, et un lien vers le run.\nformat-utils : extraction de mockServerOrigin(), réutilisée par la Mock URL (S27), sans changement de comportement.\nCôté styles : des tokens warning en clair et en sombre, et des classes préfixées arazzo-. package.json n'est pas modifié.",
+    "refs": [
+      "webapp/src/main/webapp/src/app/app.routes.ts:40-72",
+      "webapp/src/main/webapp/src/app/components/vertical-nav/vertical-nav.component.html:77-82",
+      "webapp/src/main/webapp/src/app/pages/importers/importers.page.html:38",
+      "webapp/src/main/webapp/src/app/pages/services/{serviceId}/service-detail.page.ts:224-238",
+      "webapp/src/main/webapp/src/app/components/live-traces/trace-group-list/trace-group-list.component.ts:212-230",
+      "webapp/src/main/webapp/src/app/utils/format-utils.ts:136-147",
+      "webapp/src/main/webapp/src/styles.css:28-29"
+    ]
+  },
+  {
+    "theme": "Impact sur le code existant",
+    "question": "Qu'est-ce qui n'a pas été modifié ?",
+    "answer": "TestResult, TestService, TestRunnerService, les métriques de conformité, la suppression d'une API, ServiceService et les importeurs d'API, package.json, Helm, install/ et distro/.\nUn run ou une vérification de session Arazzo ne crée aucun TestResult. Ils ne touchent donc ni l'historique des tests ni l'index de conformité.\nEn revanche, depuis S15 à S17 et S29, le chemin des mocks est touché : RestController, RestInvocationProcessor, MockControllerCommons et GrpcServerCallHandler. Ils lisent la session et le baggage, enregistrent l'appel, et appliquent la réponse de session ou la panne injectée. Sans session, la réponse ne change pas.\nLe correctif de concurrence passe ServiceStateStore en upsert atomique avec un index unique {serviceId, key}, donc pour tous les mocks à état. OpenAPITestRunner est refactoré, SecurityConfiguration et WebConfiguration ouvrent /arazzo/** (Mock URL).",
+    "refs": [
+      "commons/model/src/main/java/io/github/microcks/domain/WorkflowResult.java:30-54",
+      "webapp/src/main/java/io/github/microcks/web/RestController.java:297-309",
+      "webapp/src/main/java/io/github/microcks/web/RestInvocationProcessor.java:192-193",
+      "webapp/src/main/java/io/github/microcks/web/GrpcServerCallHandler.java:223-224",
+      "webapp/src/main/java/io/github/microcks/service/ServiceStateStore.java:65-66",
+      "commons/model/src/main/java/io/github/microcks/domain/ServiceState.java:30",
+      "webapp/src/main/java/io/github/microcks/config/SecurityConfiguration.java:64",
+      "planning/arazzo:.copilot-tracking/arazzo/backlog/01-adr.md"
+    ]
+  },
+  {
+    "theme": "Impact sur le code existant",
+    "question": "Qu'est-ce que les sessions et Live Traces changent sur le chemin chaud des mocks ?",
+    "answer": "RestController : lecture du baggage pour Live Traces, puis choix entre panne injectée et dispatch normal, puis enregistrement dans la session. RestInvocationProcessor : la réponse dispatchée passe par ArazzoSessionResponder, et processInjectedFailure est ajouté. GrpcServerCallHandler : enregistrement après le dispatch. MockControllerCommons : deux helpers de lecture des headers.\nSans session, aucun accès Mongo de plus : seuls les headers x-microcks-session et baggage sont lus (et le baggage parsé) jusqu'à quatre fois par appel REST.\nLes constructeurs changent : RestInvocationProcessorTest est adapté. Couvert par RestControllerLiveTracesTest, RestControllerSessionFailureTest, RestInvocationProcessorInjectedFailureTest, ArazzoSessionResponderTest et les IT de session.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/web/RestController.java:146-160",
+      "webapp/src/main/java/io/github/microcks/web/RestController.java:301-308",
+      "webapp/src/main/java/io/github/microcks/web/RestInvocationProcessor.java:193",
+      "webapp/src/main/java/io/github/microcks/web/RestInvocationProcessor.java:287",
+      "webapp/src/main/java/io/github/microcks/web/GrpcServerCallHandler.java:224",
+      "webapp/src/main/java/io/github/microcks/web/MockControllerCommons.java:406-422"
+    ]
+  },
+  {
+    "theme": "Impact sur le code existant",
+    "question": "Le correctif de concurrence touche-t-il le state store des dispatchers existants ?",
+    "answer": "Oui. Deux appels simultanés au même step écrivaient deux fois la clé d'état (lecture puis save) ; ensuite, chaque appel de la session répondait 500 « returned non unique result ».\nServiceStateStore.put fait maintenant un upsert atomique, et ServiceState a un index unique {serviceId, key}. Ce store sert aussi les dispatchers SCRIPT, GROOVY et JS, qui gagnent la même garantie.\nSi des doublons existent déjà en base, l'index unique n'est pas créé : un warning est loggé et les autres index sont quand même créés. Sur une base qui ne rejoue pas l'upsert en conflit, l'écriture refusée est rejouée une fois.\nCouvert par MongoConfigurationTest, ServiceStateRepositoryImplTest et ArazzoSessionStateRaceIT.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/service/ServiceStateStore.java:64-67",
+      "webapp/src/main/java/io/github/microcks/repository/ServiceStateRepositoryImpl.java:46-57",
+      "commons/model/src/main/java/io/github/microcks/domain/ServiceState.java:30",
+      "webapp/src/main/java/io/github/microcks/config/MongoConfiguration.java:83-97",
+      "webapp/src/test/java/io/github/microcks/web/ArazzoSessionStateRaceIT.java:70-76"
+    ]
+  },
+  {
+    "theme": "Architecture",
+    "question": "Pourquoi un WorkflowResult dédié plutôt que TestResult ?",
+    "answer": "TestResult ne porte ni plusieurs APIs, ni une base URL par source, ni l'ordre d'exécution entre APIs. Deux appels à la même opération y entrent en collision de testCaseId, et il modifierait la métrique de conformité.\nA′ crée un agrégat dédié, et réutilise Request/Response, SecretRef, le timeout et le schéma de reporting du minion. Les vérifications de session (S15) sont aussi des WorkflowResult, dans le même historique.\nÉcartés : B (étendre TestResult), C1 et C2 (composer des TestResult). La section Decision de l'ADR affiche toujours « pending ».",
+    "refs": [
+      "planning/arazzo:.copilot-tracking/arazzo/backlog/01-adr.md",
+      "commons/model/src/main/java/io/github/microcks/domain/WorkflowResult.java:30-54",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRunService.java:470-481"
+    ]
+  },
+  {
+    "theme": "Architecture",
+    "question": "Pourquoi HTTP et pas Kafka entre la webapp et le minion ?",
+    "answer": "Un run est une interaction un pour un, et Kafka reste un add-on optionnel. On reprend le schéma du minion async : la webapp poste au minion, le minion rappelle la webapp en REST.\nCoût : aucune durabilité. Un run est perdu si le minion redémarre, et un callback en échec n'est pas rejoué.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/service/HttpArazzoMinionClient.java:41-49",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/client/MicrocksAPIConnector.java:33-55",
+      "webapp/src/main/java/io/github/microcks/util/asyncapi/AsyncAPITestRunner.java:118-127",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/ArazzoRunManager.java:44"
+    ]
+  },
+  {
+    "theme": "Architecture",
+    "question": "Pourquoi un minion Quarkus séparé ?",
+    "answer": "Pour isoler les appels sortants vers les implémentations et les attentes des retries, et pouvoir scaler indépendamment, sur le modèle de minions/async. Le module est à plat.\nCoût : un livrable de plus, toujours sans image, Helm ni uber. L'alternative est un runner embarqué dans la webapp.\nLes sessions de vérification (S15 à S17) n'en dépendent pas : elles tournent dans la webapp, sur les mocks.",
+    "refs": [
+      "minions/arazzo/pom.xml:1-149",
+      "planning/arazzo:.copilot-tracking/arazzo/backlog/00-epic.md"
+    ]
+  },
+  {
+    "theme": "Architecture",
+    "question": "Qu'est-ce que le shared kernel, et quelles dépendances a-t-il le droit d'avoir ?",
+    "answer": "Le paquet io.github.microcks.util.arazzo, dans commons/util, lit le document, applique le sous-ensemble supporté, calcule l'ordre des steps (ArazzoStepOrder) et évalue les runtime expressions (ArazzoExpressionEvaluator), pour la webapp comme pour le minion.\nUne règle ArchUnit le limite à java.., com.fasterxml.jackson.. et lui-même.\nLimite : le minion tire tout microcks-util.",
+    "refs": [
+      "commons/util/src/test/java/io/github/microcks/util/arazzo/ArazzoSharedKernelTest.java:30-36",
+      "minions/arazzo/pom.xml:64-69",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/WorkflowRunner.java:18-27"
+    ]
+  },
+  {
+    "theme": "Architecture",
+    "question": "Pourquoi un overlay ArazzoSources plutôt qu'une extension dans le document Arazzo ?",
+    "answer": "Le contrat importé ne doit jamais être modifié, or Arazzo ne porte pas le nom et la version d'une API Microcks.\nL'overlay est un artefact secondaire comme APIExamples, versionnable dans Git. Il porte aussi les exemples enregistrés des workflows (S20).\nÀ l'import par un job, le matcher propose les liens en lisant info.title et info.version du contrat déclaré, jamais le nom du fichier. Il ne les écrit dans l'overlay que s'il n'en existe pas déjà un.\nÉcartés : une extension x-microcks (modifie le contrat), le matching par URL seul (souvent relative ou illisible), les liens stockés seulement en base (pas GitOps).",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/service/ArazzoDocumentService.java:250-271",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoImportService.java:148-180",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSourceMatcher.java:36-42"
+    ]
+  },
+  {
+    "theme": "Architecture",
+    "question": "Pourquoi refuser tout le document plutôt qu'ignorer ce qui n'est pas supporté ?",
+    "answer": "Ignorer une partie d'un workflow donnerait un faux vert.\nLe sous-ensemble : toute version 1.x ; sources openapi et, depuis S28, asyncapi (importées, liées et affichées, mais leur run est refusé : « Async steps cannot be run yet ») ; paramètres path, query et header ; critères simple et regex ; actions retry et end ; dependsOn au niveau d'un step depuis S30 (Arazzo 1.1 seulement).\nRefusés : dependsOn, successActions et failureActions au niveau du workflow ; workflowId et operationPath dans les steps ; timeout sur un step HTTP ; goto et reference ; jsonpath et xpath ; un dependsOn vers un autre workflow, vers un step inconnu ou listé après, ou en cycle. Le refus nomme le champ en cause.",
+    "refs": [
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoSubset.java:37-59",
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoSubset.java:182-209",
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoStepOrder.java:102-120",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoDocumentService.java:361-363"
+    ]
+  },
+  {
+    "theme": "Architecture",
+    "question": "Pourquoi un évaluateur d'expressions et de conditions maison ?",
+    "answer": "À notre connaissance, il n'existe pas de bibliothèque Java mature pour les runtime expressions Arazzo (non revérifié), et util-el a une autre grammaire.\nIl fallait surtout la valeur de chaque opérande pour expliquer un échec : tous les opérandes sont donc évalués, sans court-circuit.\nLes expressions sont maintenant évaluées dans le kernel (ArazzoExpressionEvaluator), partagé par le minion et par la vérification des sessions côté webapp. Les conditions restent dans le minion (ConditionEvaluator).\nLimites : pas d'expressions embarquées ({…}), pas de parenthèses ni de !, et une comparaison de chaînes sensible à la casse.",
+    "refs": [
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoExpressionEvaluator.java:41-51",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/ConditionEvaluator.java:66-81",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/ConditionEvaluator.java:118-135",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionVerifier.java:206-227"
+    ]
+  },
+  {
+    "theme": "Architecture",
+    "question": "Comment se fait la validation de schéma des réponses ?",
+    "answer": "La validation des réponses des tests de contrat OpenAPI a été extraite dans OpenAPIResponseValidator (commons/util). OpenAPITestRunner et le minion l'utilisent tous les deux. OpenAPISchemaValidator et SwaggerSchemaValidator sont enrichis de JSON pointers.\nLe contrat principal n'est envoyé au minion que si validateSchema est demandé.\nUne réponse non conforme fait échouer le step, même si ses critères tiennent.",
+    "refs": [
+      "commons/util/src/main/java/io/github/microcks/util/openapi/OpenAPIResponseValidator.java",
+      "webapp/src/main/java/io/github/microcks/util/openapi/OpenAPITestRunner.java:149-181",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRunService.java:406-432",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/ResponseSchemaValidator.java:49-60",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/WorkflowRunner.java:218-222"
+    ]
+  },
+  {
+    "theme": "Architecture",
+    "question": "Comment l'ordre et la numérotation des steps sont-ils garantis ?",
+    "answer": "Le minion exécute les steps dans l'ordre de la liste, et attribue l'index (le slot) à chaque tentative et à chaque step NOT_RUN.\nLa webapp trie par index, jamais par ordre d'arrivée ni par date. Un step rapporté de nouveau garde son slot.\ndependsOn (S30) ne réordonne pas le run : un step qui dépend d'un step listé après lui est refusé à l'import. Il relâche l'ordre attendu côté consommateur (vérification des sessions) et dans le diagramme.\nLes runs sont numérotés par document, indépendamment des testNumber des APIs. Les vérifications de session partagent cette numérotation.",
+    "refs": [
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/WorkflowRunner.java:104-125",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRunService.java:343-350",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRunService.java:457-463",
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoStepOrder.java:29-41",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionVerifier.java:112"
+    ]
+  },
+  {
+    "theme": "Architecture",
+    "question": "Comment les secrets sont-ils gérés ?",
+    "answer": "Un Secret Microcks est désigné par son nom, comme pour les tests, et le run garde une SecretRef.\nLes valeurs sont envoyées au minion, comme le fait le runner AsyncAPI, puis masquées dans les rapports.\nNon supporté : caCertPem, un secret par source, le proxy réseau.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRunService.java:385-404",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/RunSecret.java:36-73",
+      "webapp/src/main/java/io/github/microcks/util/asyncapi/AsyncAPITestRunner.java:118-124",
+      "commons/model/src/main/java/io/github/microcks/domain/Secret.java:37"
+    ]
+  },
+  {
+    "theme": "Architecture",
+    "question": "Comment l'UI est-elle construite ?",
+    "answer": "Des composants Angular 21 (standalone par défaut) sous pages/workflows : liste, détail (avec le composant Mock URL), diagramme, dialog de run (exemples, implémentations), page de run (cohérence des mocks, sessions, Live Traces), historique, dialog d'import.\nLe diagramme est un SVG avec un layout maison, qui suit aussi dependsOn et les steps async, sans nouvelle dépendance npm.\nLe polling tourne toutes les 2 s avec takeWhile(IN_PROGRESS). Les tokens couvrent le clair et le sombre.",
+    "refs": [
+      "webapp/src/main/webapp/src/app/pages/workflows/workflow-detail/workflow-diagram/workflow-diagram.layout.ts",
+      "webapp/src/main/webapp/src/app/pages/workflows/workflow-detail/workflow-mock-url/workflow-mock-url.component.ts",
+      "webapp/src/main/webapp/src/app/pages/workflows/workflow-run-coherence/workflow-run-coherence.component.ts",
+      "webapp/src/main/webapp/src/app/pages/workflows/workflow-run/workflow-run.page.ts:40",
+      "webapp/src/main/webapp/src/app/pages/workflows/workflow-run/workflow-run.page.ts:91-93",
+      "webapp/src/main/webapp/src/styles.css:27-29"
+    ]
+  },
+  {
+    "theme": "Risques",
+    "question": "Risque : rien n'est livrable en déploiement (uber, Helm, operator, image)",
+    "answer": "Probabilité certaine, impact fort.\nToujours ni Dockerfile du minion, ni minion dans distro/ (seulement uber et uber-async-minion), ni Helm (install/kubernetes), ni compose, ni operator.\nDans microcks-uber et avec Testcontainers, les runs et la Mock URL (S27) échouent faute de minion. Les sessions (S15 à S17) n'en ont pas besoin : seul ArazzoRunService appelle le minion (vérifié : les 7 tests côté consommateur de la démo assurance passent avec Testcontainers sur microcks-uber:feature-arazzo, sans minion).\nMitigation : Dockerfile JVM et natif, une image uber-arazzo-minion, un add-on compose, puis Helm et l'operator.",
+    "refs": [
+      "minions/async/src/main/docker/Dockerfile.jvm",
+      "distro/uber-async-minion",
+      "install/kubernetes/microcks",
+      "install/docker-compose/async-addon.yml",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRunService.java:316-326",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoMockUrlService.java:85"
+    ],
+    "level": "fort"
+  },
+  {
+    "theme": "Risques",
+    "question": "Risque : SSRF par les URL d'implémentation",
+    "answer": "Probabilité moyenne, impact fort.\nLancer un run reste en permitAll, même avec Keycloak, et accepte n'importe quelle URL http(s) absolue par source. Depuis S14, c'est scriptable depuis la CI par l'API. C'est la même surface que POST /api/tests aujourd'hui.\nLa Mock URL (/arazzo/**, permitAll) et les sessions (/api/arazzo/sessions, permitAll) ne sortent pas : elles jouent ou enregistrent des appels aux mocks.\nMitigation : rôle manager pour les runs vers des implémentations, liste blanche d'hôtes, NetworkPolicy. Les redirections sont déjà désactivées.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/config/SecurityConfiguration.java:64-65",
+      "webapp/src/main/java/io/github/microcks/config/SecurityConfiguration.java:97-106",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRunService.java:70-71",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRunService.java:371-384",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/JdkHttpTransport.java:30"
+    ],
+    "level": "fort"
+  },
+  {
+    "theme": "Risques",
+    "question": "Risque : sources téléchargées à l'import avec la validation TLS désactivée",
+    "answer": "Probabilité moyenne, impact moyen.\nLe matcher télécharge les URL absolues des sourceDescriptions avec disableSSLValidation=true, y compris pendant l'analyse (dry run) du dialog d'import et du relink. Le download existant fait le même choix.\nMitigation : respecter l'option SSL, ne télécharger qu'à l'import, et appliquer la liste blanche.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSourceMatcher.java:56-58",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSourceMatcher.java:131-144",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoImportService.java:89-97",
+      "webapp/src/main/java/io/github/microcks/web/UploadArtifactController.java:101-103"
+    ],
+    "level": "moyen"
+  },
+  {
+    "theme": "Risques",
+    "question": "Risque : aucun index ni aucune rétention pour les runs et leurs échanges",
+    "answer": "Probabilité forte avec le volume, impact moyen à fort.\nLes sessions sont bornées : index TTL sur ArazzoSession et ArazzoSessionCall (expireAt), 3 600 s d'ouverture au plus, 600 s de rétention après fermeture, 1 000 appels au plus, tout configurable.\nMais toujours aucun index sur workflowResult, alors que le dernier run est requêté pour chaque workflow de la liste. Ni DELETE ni purge des runs, et les Request/Response runId-n s'accumulent. La vérification d'une session crée elle aussi un WorkflowResult et ses Request/Response, qui n'expirent pas.\nMitigation : index {documentId, workflowId, number}, suppression en cascade, rétention configurable des runs.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/config/MongoConfiguration.java:74-79",
+      "commons/model/src/main/java/io/github/microcks/domain/ArazzoSession.java:50-51",
+      "webapp/src/main/resources/config/application.properties:35-37",
+      "webapp/src/main/java/io/github/microcks/repository/WorkflowResultRepository.java:33",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoDocumentService.java:240",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionService.java:349-350"
+    ],
+    "level": "fort"
+  },
+  {
+    "theme": "Risques",
+    "question": "Risque : runs bloqués IN_PROGRESS et polling infini",
+    "answer": "Probabilité moyenne, impact moyen.\nToujours aucune garde : un minion redémarré, ou un callback en échec, laisse le run IN_PROGRESS pour toujours, et la page du run interroge le serveur toutes les 2 s. L'exécuteur est en mémoire, et l'outcome est accepté quel que soit l'état du run.\nLa Mock URL (S27) cesse d'attendre après 30 s (arazzo.mock-url.timeout) et le dit dans sa réponse, mais le run reste IN_PROGRESS.\nMitigation : faire passer en FAILURE les runs plus vieux que la somme des timeouts, et borner le polling.",
+    "refs": [
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/ArazzoRunManager.java:44",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/ArazzoRunManager.java:55-64",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRunService.java:492-501",
+      "webapp/src/main/webapp/src/app/pages/workflows/workflow-run/workflow-run.page.ts:91-93",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoMockUrlService.java:51-52"
+    ],
+    "level": "moyen"
+  },
+  {
+    "theme": "Risques",
+    "question": "Risque : coût de la page API et de la liste des workflows (N+1, parsing de contrats)",
+    "answer": "Probabilité moyenne, impact moyen.\nChaque vue d'une API charge tous les documents Arazzo et re-parse le contrat principal de chaque source liée, OpenAPI et maintenant AsyncAPI (S28).\nLa liste des documents fait en plus une requête Mongo par workflow pour son dernier run.\nMitigation : mettre en cache les opérations résolues au moment de la liaison, et lire les derniers runs en une requête.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/service/ArazzoWorkflowService.java:101-122",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoDocumentService.java:466-487",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoDocumentService.java:238-243",
+      "webapp/src/main/webapp/src/app/pages/services/{serviceId}/service-detail.page.ts:225-233"
+    ],
+    "level": "moyen"
+  },
+  {
+    "theme": "Risques",
+    "question": "Risque : charge non bornée dans le minion",
+    "answer": "Probabilité faible, impact moyen.\nInchangé : les threads virtuels ne sont pas limités, retryLimit n'est pas plafonné, et les corps de réponse sont lus et stockés en entier, avec la limite de 16 Mo par document Mongo. La webapp appelle le minion sans timeout explicite.\nMitigation : sémaphore, plafond de retries, timeout global du run, troncature des corps.",
+    "refs": [
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/ArazzoRunManager.java:44",
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoWorkflowReader.java:119",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/JdkHttpTransport.java:39-40",
+      "webapp/src/main/java/io/github/microcks/service/HttpArazzoMinionClient.java:32"
+    ],
+    "level": "moyen"
+  },
+  {
+    "theme": "Risques",
+    "question": "Risque : compatibilité des versions d'Arazzo et du natif",
+    "answer": "Probabilité moyenne, impact moyen.\nToute version 1.x est acceptée (préfixe « 1. »). Depuis S28 et S30, 1.1 est lu : sources asyncapi, channelPath, action, correlationId, et dependsOn de step, refusé en 1.0.x. Une future 1.2 passerait sans contrôle.\nLe refus se fait par liste de champs : un champ inconnu est ignoré. Restent refusés : dependsOn, successActions et failureActions au niveau workflow, timeout sur un step HTTP.\nAucun hint natif pour les classes Arazzo (NativeConfiguration inchangé), et le natif n'a pas été testé.\nMitigation : liste explicite des versions, refus des champs inconnus, hints natifs, puis passage de package-native.",
+    "refs": [
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoSubset.java:37-48",
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoSubset.java:68-72",
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoSubset.java:182-187",
+      "distro/uber/src/main/java/io/github/microcks/config/NativeConfiguration.java:57-60"
+    ],
+    "level": "moyen"
+  },
+  {
+    "theme": "Risques",
+    "question": "Dette : S12 n'intègre pas S11",
+    "answer": "Probabilité certaine, impact faible.\nToujours vrai : la page d'une API affiche « never run » pour chaque workflow, car NEVER_RUN est codé en dur, alors que getLastRun existe et sert déjà la liste des workflows.\nMitigation : une ligne et un test.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/service/ArazzoWorkflowService.java:112",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRunHistoryService.java:94-96",
+      "webapp/src/main/webapp/src/app/pages/services/{serviceId}/service-detail.page.html:84-85"
+    ],
+    "level": "faible"
+  },
+  {
+    "theme": "Risques",
+    "question": "Dette : expressions embarquées non supportées",
+    "answer": "Probabilité forte sur de vrais documents, impact moyen.\nUne valeur comme « Bearer {$steps.t.outputs.token} » n'est pas résolue : seule une valeur qui commence par $ l'est. Le sample OIDC contourne la limite.\nL'évaluateur est maintenant dans le kernel partagé (ArazzoExpressionEvaluator) : la limite vaut pour les runs, la vérification des sessions et les réponses cohérentes de S16.\nMitigation : ajouter l'interpolation {…} dans ArazzoExpressionEvaluator, à un seul endroit.",
+    "refs": [
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoExpressionEvaluator.java:41-51",
+      "arazzo-insurance-demo:cockpit/samples/oidc/README.md:11-13"
+    ],
+    "level": "moyen"
+  },
+  {
+    "theme": "Risques",
+    "question": "Dette : numérotation des stories",
+    "answer": "Probabilité certaine, impact faible.\nLe backlog planning va de S1 à S17 (S14 = run par l'API, S15 à S17 = côté consommateur), et les merges S14 run-through-API et S15 à S17 le suivent.\nMais le dialog d'import est mergé sous « S14 » et tagué story/s18. Relink, exemples et retry sont mergés et tagués S19, S20 et S21, sur des branches encore nommées arazzo/s15-importers-relink, s16-examples et s17-retry, à côté de s15-verify-consumer, s16-stateful-saga-mocks et s17-saga-compensation. S27 à S30 n'ont pas de fiche dans le backlog, et S22 à S26 n'existent pas.\nPlus aucun marqueur de conflit dans les sources Angular de feature/arazzo ; les specs n'ont pas été rejouées pour cette fiche.\nMitigation : réaligner clés, tags et fiches avant upstream.",
+    "refs": [
+      "git tag -l 'story/*'",
+      "git log --first-parent 3ecdbe17..origin/feature/arazzo",
+      "planning/arazzo:.copilot-tracking/arazzo/backlog/00-epic.md"
+    ],
+    "level": "faible"
+  },
+  {
+    "theme": "Risques",
+    "question": "Dette : bugs de robustesse sur des entrées mal formées",
+    "answer": "Probabilité faible, impact moyen.\nToujours présents, lus dans le code (non rejoués) :\n- un operationId « $sourceDescriptions.x » sans nom d'opération provoque substring(…, -1), donc une 500 ;\n- un document sans sourceDescriptions provoque get(0), donc une 500 ;\n- un step sans successCriteria passe toujours, même sur une 500 ;\n- POST /api/arazzo/sessions sans documentId provoque une NPE dans ArazzoDocumentService.getDocument, donc une 500.\nLe document n'est pas validé contre le JSON Schema Arazzo.\nMitigation : validation de schéma à l'import, champs requis contrôlés à l'API, et tests de refus.",
+    "refs": [
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoSubset.java:303-306",
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoDocumentReader.java:136",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/WorkflowRunner.java:216-222",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoDocumentService.java:209-210",
+      "webapp/src/main/java/io/github/microcks/web/ArazzoSessionController.java:71-76"
+    ],
+    "level": "moyen"
+  },
+  {
+    "theme": "Risques",
+    "question": "Dette : rien de mergé upstream, et une revue lourde",
+    "answer": "Probabilité certaine, impact fort.\nTout vit sur le fork (feature/arazzo) : 431 fichiers ajoutés (+55 286 lignes, dont environ 22 700 de production et 32 600 de tests) et 38 fichiers existants modifiés (+808 / −82), en 146 commits du 21 au 24 octobre 2026, avec l'aide d'une IA.\nLes exemples (S20) et le run par l'API avec la description v1.16 (S14) sont désormais mergés dans feature/arazzo. Rien sur upstream/master d'après les refs locales (non refetchées).\nMitigation : PR par story, S5 découpé, déclaration de l'IA dans chaque PR.",
+    "refs": [
+      "git diff --stat origin/master...origin/feature/arazzo",
+      "git log --first-parent 3ecdbe17..origin/feature/arazzo",
+      "AGENTS.md"
+    ],
+    "level": "fort"
+  },
+  {
+    "theme": "Risques",
+    "question": "Dette : duplication et chemins d'import divergents",
+    "answer": "Probabilité certaine, impact moyen.\nToujours vrai : JobService duplique le téléchargement de ServiceService. Le job lie les sources, URL relatives comprises (résolues contre l'URL du dépôt, S19), le dialog aussi ; l'upload et le download ne les lient pas.\nMitigation : extraire un composant « télécharger et résoudre », et faire passer tous les chemins par ArazzoImportService.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/service/JobService.java:108-145",
+      "webapp/src/main/java/io/github/microcks/service/ServiceService.java:162-190",
+      "webapp/src/main/java/io/github/microcks/web/UploadArtifactController.java:201-213"
+    ],
+    "level": "moyen"
+  },
+  {
+    "theme": "Risques",
+    "question": "Risque : n'importe qui peut écrire dans une session, la fermer ou la vérifier",
+    "answer": "Probabilité faible, impact moyen.\nOuverture, verification et DELETE sont en permitAll, même avec Keycloak, et les mocks aussi. L'id de session est un ObjectId Mongo, pas un secret. Connaître l'id suffit pour ajouter des appels, injecter dans le verdict des appels inattendus, ou fermer la session.\nLes sessions sont isolées entre elles : état, pannes et appels sont indexés par id.\nMitigation : un id aléatoire, un rôle pour ouvrir, fermer et vérifier.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/config/SecurityConfiguration.java:89-104",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionService.java:201-216",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionAnswerService.java:192-194"
+    ],
+    "level": "moyen"
+  },
+  {
+    "theme": "Risques",
+    "question": "Risque : coût d'un appel de mock dans une session",
+    "answer": "Probabilité forte sous charge, impact moyen.\nDans une session, un appel REST relit la session (réponse, panne, compteur), puis deux fois le document : il résout les sources (overlay, services, contrats principaux re-parsés) et lit le state store pour chaque step. Une fois pour répondre, une fois pour mémoriser les outputs.\nSans session, le coût reste la lecture des headers.\nMitigation : mettre en cache les steps résolus par session.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionAnswerService.java:93-102",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionAnswerService.java:125-143",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionAnswerService.java:161-176",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoDocumentService.java:447-488"
+    ],
+    "level": "moyen"
+  },
+  {
+    "theme": "Risques",
+    "question": "Risque : la Mock URL est anonyme et crée un run par appel",
+    "answer": "Probabilité moyenne, impact moyen.\n/arazzo/** est en permitAll comme les mocks. Chaque POST crée un WorkflowResult (sans rétention), fait travailler le minion, et relit le run dans Mongo toutes les 50 ms jusqu'à 30 s. Les threads virtuels de la webapp limitent le coût en threads, pas en lectures Mongo.\nUn minion absent fait échouer le run, donc l'appel répond en erreur.\nMitigation : rétention des runs MOCK_URL, attente par notification plutôt que polling, limite de débit.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/config/SecurityConfiguration.java:64",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoMockUrlService.java:43-52",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoMockUrlService.java:108-120",
+      "webapp/src/main/resources/config/application.properties:2"
+    ],
+    "level": "moyen"
+  },
+  {
+    "theme": "Tests & qualité",
+    "question": "Comment est-ce testé ?",
+    "answer": "Côté Java, 111 fichiers de test ajoutés : 68 classes *Test, 29 *IT et 14 aides. Ils portent 526 méthodes de test (407 @Test, 118 @ParameterizedTest, 1 @ArchTest), dont 393 dans la webapp, 77 dans le minion et 56 dans commons/util.\nCôté Angular, 32 specs ajoutées (245 it), plus 5 it dans la spec existante de la page d'une API.\nCela fait environ 1,6 ligne de test par ligne de production (Java et TypeScript, hors HTML, CSS et ressources de test).\nLes tests d'acceptation entrent par les services. Ensuite viennent les IT MVC et Mongo, et 6 IT avec le vrai minion lancé dans un process séparé.",
+    "refs": [
+      "git diff --diff-filter=A --name-only origin/master...HEAD (fichiers sous src/test/ et *.spec.ts ; comptage des @Test, @ParameterizedTest, @ArchTest et it)",
+      "webapp/src/test/java/io/github/microcks/service/ArazzoImportersTest.java",
+      "webapp/src/test/java/io/github/microcks/web/ArazzoRunWalkingSkeletonIT.java:41",
+      "webapp/src/test/java/io/github/microcks/web/ArazzoMinionProcess.java:30-38"
+    ]
+  },
+  {
+    "theme": "Tests & qualité",
+    "question": "Comment le contrat webapp ↔ minion est-il protégé ?",
+    "answer": "Par une fixture JSON identique (octet pour octet) dans les deux modules, désérialisée et vérifiée de chaque côté par un ArazzoMinionContractTest.\nLe commentaire de la fixture impose de modifier les deux copies ensemble. C'est une dette : on pourrait la publier comme artefact de test.",
+    "refs": [
+      "webapp/src/test/java/io/github/microcks/web/ArazzoMinionContractTest.java:73-187",
+      "minions/arazzo/src/test/java/io/github/microcks/minion/arazzo/client/ArazzoMinionContractTest.java",
+      "webapp/src/test/resources/io/github/microcks/service/arazzo/arazzo-minion-contract.json",
+      "minions/arazzo/src/test/resources/io/github/microcks/minion/arazzo/contract/arazzo-minion-contract.json"
+    ]
+  },
+  {
+    "theme": "Tests & qualité",
+    "question": "Et le mutation testing (PIT) annoncé ?",
+    "answer": "L'epic exige 100 % sur le code neuf, et le POC annonçait 213 mutants tués sur 213.\nMais aucun plugin pitest n'est présent dans les poms : ce n'est pas reproductible par le mainteneur aujourd'hui. On peut proposer un profil optionnel limité aux paquets Arazzo.",
+    "refs": [
+      "planning/arazzo:.copilot-tracking/arazzo/backlog/00-epic.md:16",
+      "planning/arazzo:.copilot-tracking/arazzo/backlog/00-epic.md:35",
+      "pom.xml"
+    ]
+  },
+  {
+    "theme": "Tests & qualité",
+    "question": "La CI passe-t-elle ?",
+    "answer": "build-verify.yml package le minion avant les IT webapp, puis lance ses propres IT.\nSur le fork, le dernier run de build-verify-package sur feature/arazzo (2e6dde48) est vert : build-install, integration-tests, package-webapp, fuzzing-tests et javadoc-check. container-images-build et call-package-native ont été sautés : le natif n'est donc pas vérifié.",
+    "refs": [
+      ".github/workflows/build-verify.yml:129-139",
+      "gh run list -R SebastienDegodez/microcks --branch feature/arazzo"
+    ]
+  },
+  {
+    "theme": "Tests & qualité",
+    "question": "Les IT webapp dépendent-elles du minion ?",
+    "answer": "Oui, 6 d'entre elles (walking skeleton, exemples, validation de schéma, run par l'API, Mock URL, Live Traces). ArazzoMinionProcess lance le jar quarkus-run.jar du minion par un chemin relatif, dans un process séparé. La CI doit donc packager le minion d'abord.\nC'est fragile en local. Une alternative serait un conteneur ou un stub : StubArazzoMinion et RecordingMinionClient existent déjà pour les autres tests.",
+    "refs": [
+      "webapp/src/test/java/io/github/microcks/web/ArazzoMinionProcess.java:37-38",
+      "webapp/src/test/java/io/github/microcks/web/ArazzoMinionProcess.java:60-70",
+      ".github/workflows/build-verify.yml:131-133"
+    ]
+  },
+  {
+    "theme": "Ops & déploiement",
+    "question": "Comment déploie-t-on le minion aujourd'hui ?",
+    "answer": "Uniquement en lançant le jar Quarkus (port 8082), avec ARAZZO_MINION_URL côté webapp et microcks.url côté minion.\nIl n'y a ni Dockerfile, ni module distro, ni Helm, ni operator, ni compose : c'est le premier chantier avant une release.",
+    "refs": [
+      "webapp/src/main/resources/config/application.properties:32",
+      "minions/arazzo/src/main/resources/application.properties:2-10"
+    ]
+  },
+  {
+    "theme": "Ops & déploiement",
+    "question": "Et avec microcks-uber et Testcontainers ?",
+    "answer": "L'import et les écrans fonctionnent, mais un run, un exemple ou un appel à la Mock URL passe en FAILURE avec le message « The Arazzo minion at … did not receive the run ».\nD'après le code, les sessions de vérification (S15 à S17) n'ont pas besoin du minion, mais ce n'est pas testé dans l'uber.\nIl faut choisir entre une image uber-arazzo-minion, sur le modèle de uber-async-minion, et un runner embarqué dans l'uber.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRunService.java:316-326",
+      "webapp/src/main/java/io/github/microcks/service/HttpArazzoMinionClient.java:46-47",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoMockUrlService.java:85"
+    ]
+  },
+  {
+    "theme": "Ops & déploiement",
+    "question": "Quelle volumétrie dans Mongo ?",
+    "answer": "Un WorkflowResult par run et par vérification de session, avec ses steps, ses critères et ses outputs, plus un Request et un Response par tentative ou par appel vérifié.\nLes sessions et leurs appels ont un index TTL : une heure au plus ouvertes, 10 min de rétention après fermeture, 1 000 appels au plus (ARAZZO_SESSIONS_*).\nLes WorkflowResult et leurs échanges n'ont toujours ni index, ni rétention, ni suppression, et le corps des réponses n'est pas borné. À ajouter avant une release.",
+    "refs": [
+      "commons/model/src/main/java/io/github/microcks/domain/WorkflowResult.java:30-54",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRunService.java:470-481",
+      "webapp/src/main/java/io/github/microcks/config/MongoConfiguration.java:74-79",
+      "commons/model/src/main/java/io/github/microcks/domain/ArazzoSession.java:50-51",
+      "webapp/src/main/resources/config/application.properties:35-37"
+    ]
+  },
+  {
+    "theme": "Ops & déploiement",
+    "question": "Que se passe-t-il si le minion tombe pendant un run ?",
+    "answer": "Le run reste IN_PROGRESS, et l'UI continue d'interroger le serveur. Rien n'est rejoué : l'exécuteur est en mémoire et les callbacks ne sont pas réessayés.\nSeule la Mock URL borne l'attente : elle répond 504 au-delà de son timeout, mais le run reste IN_PROGRESS.\nIl faut un passage en FAILURE au-delà de la somme des timeouts, ce qui n'est pas encore fait.",
+    "refs": [
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/ArazzoRunManager.java:44",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/ArazzoRunManager.java:55-64",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoMockUrlService.java:107-133"
+    ]
+  },
+  {
+    "theme": "Ops & déploiement",
+    "question": "Le minion respecte-t-il le proxy et les CA personnalisées ?",
+    "answer": "Non. Le client HTTP du JDK ne reçoit ni la configuration de proxy de la webapp (network.proxyHost), ni le caCertPem du Secret. Il garde le proxy selector et le contexte SSL par défaut de la JVM.\nUne implémentation avec un certificat interne échouera donc, sauf si on ajoute la CA au truststore de la JVM. À ajouter.",
+    "refs": [
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/JdkHttpTransport.java:30",
+      "commons/model/src/main/java/io/github/microcks/domain/Secret.java:37"
+    ]
+  },
+  {
+    "theme": "Roadmap & upstream",
+    "question": "Comment découper la contribution upstream ?",
+    "answer": "Une PR par story, dans l'ordre des merges de feature/arazzo :\nS1, S2, S4, S3, S4 diagramme, S12, S1 download, S5 (7,6k lignes, à découper en minion puis webapp), S8, S6, S11, S7, S10, S9, S14 (dialog), S19 (Importers et reliaison), S21 (retry/end), S14 (run par l'API), S20 (exemples), S28 (AsyncAPI), S29 (Live Traces), S27 (Mock URL), S30 (dependsOn), S15 (sessions, 5k lignes), S16, S17, puis le correctif de concurrence des sessions.\nHors S5 et S15, chaque merge fait entre 0,35k et 3,7k lignes ajoutées.\nAttention aux tags : story/s18 pointe sur le dialog d'import, et story/s19 à s21 sur les branches s15-importers-relink, s16-examples et s17-retry.",
+    "refs": [
+      "git tag | grep story",
+      "git log --first-parent --merges 3ecdbe17..origin/feature/arazzo"
+    ]
+  },
+  {
+    "theme": "Roadmap & upstream",
+    "question": "Où en sont les PR ?",
+    "answer": "Sur le fork, les PR #1 à #27 sont toutes fermées, et leurs branches sont mergées dans feature/arazzo : S1 à S12, les deux S14 (dialog d'import, run par l'API), S15 à S17 (sessions), S19 à S21, S27 à S30, et le correctif de concurrence des sessions (#27). Il n'y a plus de PR ouverte.\nRien n'est upstream : aucune PR Arazzo de Sébastien sur microcks/microcks.",
+    "refs": [
+      "git log --first-parent origin/feature/arazzo",
+      "GitHub SebastienDegodez/microcks : PR #1 à #27"
+    ]
+  },
+  {
+    "theme": "Roadmap & upstream",
+    "question": "Quelle part a été écrite avec une IA, et comment est-ce déclaré ?",
+    "answer": "Une part importante, suivant les conventions de l'epic : TDD outside-in, une story par branche. 146 commits hors merges, du 21 au 24 octobre.\nCe sera déclaré dans chaque PR upstream, comme l'exige AGENTS.md, sans trailer de co-auteur : aucun n'est présent dans l'historique. Sébastien reste responsable de chaque ligne.",
+    "refs": [
+      "AGENTS.md",
+      "git log 3ecdbe17..origin/feature/arazzo",
+      "planning/arazzo:.copilot-tracking/arazzo/backlog/00-epic.md"
+    ]
+  },
+  {
+    "theme": "Roadmap & upstream",
+    "question": "Et le côté consommateur, la vérification des sagas ?",
+    "answer": "C'est implémenté (S15, S16, S17), sur les mocks REST :\n- POST /api/arazzo/sessions ouvre une session sur un workflow ; l'application la nomme par le header x-microcks-session (ou la metadata gRPC), sinon par l'entrée microcks-session du baggage W3C. Il n'y a pas d'URL de repli ;\n- les appels sont enregistrés (REST et gRPC), avec une expiration par index TTL : 3600 s au plus tant que la session est ouverte, puis 600 s après DELETE, et 1000 appels au maximum ;\n- POST …/verification produit un WorkflowResult (origin SESSION, target MOCKS), rangé avec les runs du workflow ;\n- S16 (réponses cohérentes) et S17 (pannes injectées) ne passent que par les mocks REST.\nPas couvert : GraphQL, SOAP, les mocks async et Kafka. Le baggage ne sert qu'à porter la session à travers les sauts de l'application jusqu'à l'appel HTTP ou gRPC aux mocks.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/util/tracing/ArazzoSessionCarrier.java:25-53",
+      "webapp/src/main/java/io/github/microcks/web/ArazzoSessionRecorder.java:71-128",
+      "webapp/src/main/java/io/github/microcks/web/RestController.java:300-308",
+      "webapp/src/main/java/io/github/microcks/web/GrpcServerCallHandler.java:223-224",
+      "webapp/src/main/java/io/github/microcks/config/MongoConfiguration.java:74-79",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionService.java:81-90",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionService.java:237-257",
+      "webapp/src/main/resources/config/application.properties:33-37"
+    ]
+  },
+  {
+    "theme": "Roadmap & upstream",
+    "question": "Arazzo 1.1 et AsyncAPI ?",
+    "answer": "Depuis S28, un document 1.1 avec des sources asyncapi est importé, lié et affiché : steps avec channelPath, action send ou receive et correlationId, avec un chip EVENT dans le diagramme.\nLe run reste refusé : le workflow n'est pas exécutable, avec la raison « Async steps cannot be run yet: <stepIds> », donc un 400 « Workflow … cannot run: … ».\nLe sample async-order-events (HTTP puis événement Kafka) est importé et lié, mais pas joué. La suite naturelle est de s'appuyer sur le minion async.",
+    "refs": [
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoSubset.java:39-48",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoDocumentService.java:352-377",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRunService.java:284-286",
+      "arazzo-insurance-demo:cockpit/samples/README.md:12"
+    ]
+  },
+  {
+    "theme": "Roadmap & upstream",
+    "question": "La CLI et les bindings Testcontainers ?",
+    "answer": "Côté Microcks, c'est prêt (S14, run par l'API) : le run se lance par l'id du document ou par {title}:{version}, avec un 201 et un Location vers le WorkflowResult à relire, ou un 400 en text/plain qui dit pourquoi.\nLa description d'API v1.16 regroupe sous le tag workflow les runs, les examples/runs et les sessions (POST, DELETE, verification).\nmicrocks-cli et un verifyWorkflow(...) dans les bindings restent à faire, dans leurs dépôts : rien n'existe encore.",
+    "refs": [
+      "api/microcks-openapi-v1.16.yaml:1264-1324",
+      "api/microcks-openapi-v1.16.yaml:1408-1490",
+      "webapp/src/main/java/io/github/microcks/web/ArazzoRunController.java:59-75",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoDocumentService.java:203-216"
+    ]
+  },
+  {
+    "theme": "Sécurité",
+    "question": "Un anonyme peut-il faire appeler n'importe quelle URL par Microcks ?",
+    "answer": "Oui, même avec Keycloak : seuls l'import, l'analyse et la reliaison exigent le rôle manager ou admin. Le reste de /api/arazzo/** tombe dans le anyRequest().permitAll() : les runs, les callbacks et les sessions, y compris l'injection de pannes.\nLa Mock URL /arazzo/** est en permitAll comme /rest/**, mais elle ne joue que sur les mocks.\nLa même surface existe avec POST /api/tests aujourd'hui, mais c'est à corriger : rôle manager pour les runs vers des implémentations, liste blanche d'hôtes.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/config/SecurityConfiguration.java:64-65",
+      "webapp/src/main/java/io/github/microcks/config/SecurityConfiguration.java:97-100",
+      "webapp/src/main/java/io/github/microcks/config/SecurityConfiguration.java:106",
+      "webapp/src/main/java/io/github/microcks/web/ArazzoMockUrlController.java:64-75"
+    ]
+  },
+  {
+    "theme": "Sécurité",
+    "question": "Les secrets fuient-ils dans les résultats ?",
+    "answer": "Non. Les valeurs sont remplacées par <value-from-secret> dans les échanges rapportés et stockés.\nEn revanche, elles transitent en clair dans la requête de la webapp vers le minion (username, password, token), comme pour le minion async.",
+    "refs": [
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/RunSecret.java:37-55",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRunService.java:399-404",
+      "webapp/src/main/java/io/github/microcks/util/asyncapi/AsyncAPITestRunner.java:118-122"
+    ]
+  },
+  {
+    "theme": "Sécurité",
+    "question": "Peut-on falsifier le résultat d'un run ?",
+    "answer": "Oui, si l'on connaît son runId : POST /api/arazzo/runs/{id}/steps et /outcome ne sont pas authentifiés, comme /api/tests/{id}/testCaseResult. Ils acceptent un rapport même quand le run est terminé.\nMitigation : un jeton partagé entre la webapp et le minion, et n'accepter les callbacks que pour les runs IN_PROGRESS.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/web/ArazzoRunController.java:109-121",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoRunService.java:451-503",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/client/MicrocksAPIConnector.java:33-55"
+    ]
+  },
+  {
+    "theme": "Sécurité",
+    "question": "Un document Arazzo peut-il exécuter du code ?",
+    "answer": "Non : il n'y a pas de script.\nLe seul vecteur est une regex fournie par le document, compilée telle quelle dans le minion, avec un risque de ReDoS limité au thread du run. La vérification des sessions, côté webapp, n'évalue pas de regex. Mitigation : un timeout, ou RE2/J.",
+    "refs": [
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/ConditionEvaluator.java:52-57"
+    ]
+  },
+  {
+    "theme": "Sécurité",
+    "question": "Les redirections et TLS sont-ils maîtrisés ?",
+    "answer": "Les redirections ne sont jamais suivies pendant les runs.\nEn revanche, le matcher télécharge les sources à l'import sans valider TLS, comme /api/artifact/download. Seul le job Importers respecte son option disableSSLValidation.",
+    "refs": [
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/JdkHttpTransport.java:30",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSourceMatcher.java:58",
+      "webapp/src/main/java/io/github/microcks/web/UploadArtifactController.java:101-102",
+      "webapp/src/main/java/io/github/microcks/service/JobService.java:114-115"
+    ]
+  },
+  {
+    "theme": "À trancher avec Laurent",
+    "question": "Valider A′ (un WorkflowResult dédié) par écrit ?",
+    "answer": "Recommandation : oui. Le WorkflowResult porte maintenant aussi les vérifications de session (origin SESSION) et les runs lancés par une Mock URL.\nAjouter un endpoint /api/arazzo/runs/{id}/messages/{testCaseId}, pour ne plus dépendre du fait que /api/tests/{id}/messages ignore l'id.\nRemplir la section Decision des deux ADR, qui affichent encore pending : stockage des runs, et sessions de mocks.",
+    "refs": [
+      "planning/arazzo:.copilot-tracking/arazzo/backlog/01-adr.md:94",
+      "planning/arazzo:.copilot-tracking/arazzo/backlog/16-adr2-mock-sessions.md:31",
+      "webapp/src/main/webapp/src/app/services/arazzo-run.service.ts:77",
+      "webapp/src/main/java/io/github/microcks/web/TestController.java:148"
+    ]
+  },
+  {
+    "theme": "À trancher avec Laurent",
+    "question": "Un minion séparé, ou un runner embarqué dans la webapp et l'uber ?",
+    "answer": "Recommandation : le minion pour Kubernetes, plus une image uber-arazzo-minion sur le modèle de distro/uber-async-minion. Repli possible : le runner embarqué dans l'uber seulement.\nLes sessions (S15 à S17) n'en dépendent pas : elles vivent dans la webapp.",
+    "refs": [
+      "distro/uber-async-minion",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/ArazzoRunManager.java",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionService.java"
+    ]
+  },
+  {
+    "theme": "À trancher avec Laurent",
+    "question": "Le kernel dans commons/util, ou dans un module commons/arazzo ?",
+    "answer": "Recommandation : un module dédié si le minion doit rester léger, puisqu'il tire tout microcks-util. Sinon, garder le paquet : la règle ArchUnit verrouille déjà ses dépendances.\nLe kernel sert maintenant aussi la webapp au-delà de la lecture : l'évaluateur d'expressions partagé est utilisé par la vérification des sessions et les réponses cohérentes.",
+    "refs": [
+      "commons/util/src/test/java/io/github/microcks/util/arazzo/ArazzoSharedKernelTest.java:34-36",
+      "minions/arazzo/pom.xml:65-69",
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoExpressionEvaluator.java",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoSessionVerifier.java"
+    ]
+  },
+  {
+    "theme": "À trancher avec Laurent",
+    "question": "Quelle politique de sécurité pour les runs, les callbacks et les sessions ?",
+    "answer": "Recommandation : rôle manager pour les runs vers des implémentations, jeton partagé pour les callbacks, liste blanche d'hôtes optionnelle.\nPour les sessions et les pannes injectées : rôle user au minimum. Une panne ne touche que les appels qui nomment la session, mais n'importe qui peut en ouvrir aujourd'hui.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/config/SecurityConfiguration.java:97-106",
+      "webapp/src/main/java/io/github/microcks/web/ArazzoSessionController.java:71-96"
+    ]
+  },
+  {
+    "theme": "À trancher avec Laurent",
+    "question": "Une PR par story vers master, ou une branche feature upstream ?",
+    "answer": "Recommandation : une branche feature upstream, puis des PR par story dans l'ordre des merges du fork, avec S5 découpé en deux (minion, puis webapp). S15 (5k lignes) mérite aussi un découpage : sessions et enregistrement, puis vérification.\nRéaligner d'abord les tags story/sN sur les titres des merges.",
+    "refs": [
+      "git tag | grep story",
+      "git log --first-parent --merges 3ecdbe17..origin/feature/arazzo"
+    ]
+  },
+  {
+    "theme": "À trancher avec Laurent",
+    "question": "Faut-il publier un schéma pour l'overlay ArazzoSources ?",
+    "answer": "Recommandation : oui, api/ArazzoSources-v1alpha1-schema.json, comme APIExamples, et valider l'overlay à l'import. Il n'existe pas encore.\nL'overlay porte maintenant les liens des sources et les exemples enregistrés (S20).",
+    "refs": [
+      "api/APIExamples-v1alpha1-schema.json",
+      "commons/model/src/main/java/io/github/microcks/domain/ArazzoSources.java:33-37",
+      "webapp/src/main/java/io/github/microcks/service/ArazzoDocumentService.java:257"
+    ]
+  },
+  {
+    "theme": "À trancher avec Laurent",
+    "question": "Quelle rétention et quelle suppression pour les documents, les runs et les échanges ?",
+    "answer": "Les sessions et leurs appels expirent déjà par TTL, réglable (ARAZZO_SESSIONS_*).\nPour le reste, rien : pas de DELETE de document, pas d'index ni de purge sur les runs et leurs Request/Response, y compris les verdicts de session.\nRecommandation : un DELETE du document, en cascade sur ses runs et leurs échanges, et une rétention configurable alignée sur celle des tests.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/config/MongoConfiguration.java:74-79",
+      "webapp/src/main/resources/config/application.properties:33-37",
+      "webapp/src/main/java/io/github/microcks/web/ArazzoDocumentController.java:126-129",
+      "commons/model/src/main/java/io/github/microcks/domain/WorkflowResult.java"
+    ]
+  },
+  {
+    "theme": "À trancher avec Laurent",
+    "question": "Que faut-il avant une release (Helm, operator, natif) ?",
+    "answer": "Recommandation : un Dockerfile et un add-on compose dès la première PR du minion. Aucun n'existe encore. Helm et l'operator ensuite, avec l'avis de Laurent sur le nommage des valeurs (ARAZZO_MINION_URL, ARAZZO_SESSIONS_*).",
+    "refs": [
+      "minions/async/src/main/docker/Dockerfile.jvm",
+      "install/docker-compose/async-addon.yml",
+      "webapp/src/main/resources/config/application.properties:32-37"
+    ]
+  },
+  {
+    "theme": "À trancher avec Laurent",
+    "question": "Faut-il le mutation testing dans le build ?",
+    "answer": "Recommandation : un profil pitest optionnel et non bloquant, limité aux paquets Arazzo. Aucun plugin pitest n'est dans les poms aujourd'hui.",
+    "refs": [
+      "planning/arazzo:.copilot-tracking/arazzo/backlog/00-epic.md",
+      "pom.xml"
+    ]
+  },
+  {
+    "theme": "À trancher avec Laurent",
+    "question": "Suivre strictement la spécification (casse des chaînes, expressions embarquées) ?",
+    "answer": "Recommandation : oui, avant la release.\nLes expressions embarquées ({$…}) se règlent dans l'évaluateur partagé du kernel, utilisé par le minion et par les sessions : seule une valeur qui commence par $ est résolue. La comparaison de chaînes (Objects.equals, sensible à la casse) se règle dans le ConditionEvaluator du minion.\nÀ vérifier dans la spécification : nous n'avons pas confirmé si les comparaisons de chaînes y sont insensibles à la casse.",
+    "refs": [
+      "commons/util/src/main/java/io/github/microcks/util/arazzo/ArazzoExpressionEvaluator.java:49-51",
+      "minions/arazzo/src/main/java/io/github/microcks/minion/arazzo/runner/ConditionEvaluator.java:118-135"
+    ]
+  },
+  {
+    "theme": "À trancher avec Laurent",
+    "question": "Côté consommateur : quelles suites donner aux sessions ?",
+    "answer": "La lecture du baggage est tranchée par le code : les contrôleurs de mocks lisent eux-mêmes le header x-microcks-session ou le baggage W3C. Le contexte OpenTelemetry n'est pas utilisé. Dans la démo, une application .NET 10 a propagé le baggage sans code ; ce n'est pas vérifiable dans ce repo.\nÀ trancher : étendre l'enregistrement à GraphQL, SOAP et aux mocks async (Kafka), et S16/S17 à gRPC ; un rôle pour ouvrir une session ; écrire la décision de l'ADR 2.",
+    "refs": [
+      "webapp/src/main/java/io/github/microcks/web/MockControllerCommons.java:399-422",
+      "webapp/src/main/java/io/github/microcks/util/tracing/ArazzoSessionCarrier.java:46-53",
+      "webapp/src/main/java/io/github/microcks/web/ArazzoSessionRecorder.java:71-128",
+      "planning/arazzo:.copilot-tracking/arazzo/backlog/16-adr2-mock-sessions.md:31"
+    ]
+  }
+]

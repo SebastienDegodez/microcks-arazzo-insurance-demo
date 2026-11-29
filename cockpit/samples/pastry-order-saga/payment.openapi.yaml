@@ -1,0 +1,96 @@
+openapi: 3.0.3
+info:
+  title: Payment
+  version: 1.0.0
+  description: |
+    Authorizes the payment of an order. Played by a Microcks mock in the Pastry order saga demo: card 4242424242424242
+    is authorized, any other card is refused.
+paths:
+  /payments:
+    post:
+      operationId: authorizePayment
+      summary: Authorize a payment
+      x-microcks-operation:
+        dispatcher: JSON_BODY
+        dispatcherRules: |-
+          {
+            "exp": "/card",
+            "operator": "equals",
+            "cases": {
+              "4242424242424242": "authorized",
+              "default": "refused"
+            }
+          }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentRequest'
+            examples:
+              authorized:
+                value:
+                  amount: 5.0
+                  card: '4242424242424242'
+              refused:
+                value:
+                  amount: 5.0
+                  card: '4000000000000002'
+      responses:
+        '201':
+          description: The payment is authorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+              examples:
+                authorized:
+                  value:
+                    paymentId: pay-3001
+                    status: AUTHORIZED
+        '402':
+          description: The payment is refused
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentRefusal'
+              examples:
+                refused:
+                  value:
+                    status: REFUSED
+                    reason: Card declined
+components:
+  schemas:
+    PaymentRequest:
+      type: object
+      required:
+        - amount
+        - card
+      properties:
+        amount:
+          type: number
+        card:
+          type: string
+    Payment:
+      type: object
+      required:
+        - paymentId
+        - status
+      properties:
+        paymentId:
+          type: string
+        status:
+          type: string
+          enum:
+            - AUTHORIZED
+    PaymentRefusal:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - REFUSED
+        reason:
+          type: string

@@ -1,0 +1,53 @@
+# Arazzo 1.1.0 example: Microcks imports it and links its AsyncAPI source (S28), but refuses to run the
+# receive step yet: "Async steps cannot be run yet: receiveConfirmation" (see README.md).
+arazzo: 1.1.0
+info:
+  title: Pastry order confirmation
+  version: 1.0.0
+  summary: Places a pastry order over HTTP, then waits for the Kafka event that confirms it.
+sourceDescriptions:
+  - name: orderIntake
+    url: ./pastry-order-intake.openapi.yaml
+    type: openapi
+  - name: orderEvents
+    url: ./pastry-order-events.asyncapi.yaml
+    type: asyncapi
+workflows:
+  - workflowId: orderIsConfirmedByAnEvent
+    summary: Places an order, then receives the OrderConfirmed event correlated with its id within 10 seconds.
+    inputs:
+      type: object
+      properties:
+        pastry:
+          type: string
+        quantity:
+          type: integer
+      required:
+        - pastry
+        - quantity
+    steps:
+      - stepId: placeOrder
+        operationId: $sourceDescriptions.orderIntake.placeOrder
+        requestBody:
+          contentType: application/json
+          payload:
+            pastry: $inputs.pastry
+            quantity: $inputs.quantity
+        successCriteria:
+          - condition: $statusCode == 202
+          - condition: $response.body#/status == 'PENDING'
+        outputs:
+          orderId: $response.body#/id
+      - stepId: receiveConfirmation
+        operationId: $sourceDescriptions.orderEvents.publishOrderConfirmed
+        action: receive
+        # Matches the correlationId of the OrderConfirmed message ($message.payload#/orderId) in the AsyncAPI document.
+        correlationId: $steps.placeOrder.outputs.orderId
+        timeout: 10000
+        successCriteria:
+          - condition: $message.payload#/status == 'CONFIRMED'
+        outputs:
+          readyAt: $message.payload#/readyAt
+    outputs:
+      orderId: $steps.placeOrder.outputs.orderId
+      readyAt: $steps.receiveConfirmation.outputs.readyAt

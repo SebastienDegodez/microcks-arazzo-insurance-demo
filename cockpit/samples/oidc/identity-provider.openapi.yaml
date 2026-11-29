@@ -1,0 +1,109 @@
+openapi: 3.0.3
+info:
+  title: Pastry identity provider
+  version: 1.0.0
+  description: |
+    The token endpoint of an OpenID Connect provider, for the OAuth 2.0 client credentials grant. The SCRIPT dispatcher
+    grants a token to the pastry-shop client when its secret is s3cr3t, and refuses any other client.
+
+    Workaround: the token response also carries an `authorization` field holding `Bearer <access_token>`. The Arazzo
+    minion does not resolve runtime expressions embedded in a string yet (`Bearer {$steps.getToken.outputs.token}`),
+    so the workflow reads the whole header value from this field instead of building it.
+paths:
+  /oauth2/token:
+    post:
+      operationId: getToken
+      summary: Get an access token with the client credentials grant
+      x-microcks-operation:
+        dispatcher: SCRIPT
+        dispatcherRules: |
+          def body = mockRequest.getRequestContent() ?: ""
+          if (body.contains("grant_type=client_credentials") && body.contains("client_id=pastry-shop")
+                && body.contains("client_secret=s3cr3t")) {
+             return "pastry-shop"
+          }
+          return "unknown-client"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+            examples:
+              pastry-shop:
+                value:
+                  grant_type: client_credentials
+                  client_id: pastry-shop
+                  client_secret: s3cr3t
+              unknown-client:
+                value:
+                  grant_type: client_credentials
+                  client_id: pastry-shop
+                  client_secret: wrong
+      responses:
+        '200':
+          description: The access token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Token'
+              examples:
+                pastry-shop:
+                  value:
+                    access_token: demo-access-token
+                    token_type: Bearer
+                    expires_in: 300
+                    authorization: Bearer demo-access-token
+        '401':
+          description: The client is unknown or its secret is wrong
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenError'
+              examples:
+                unknown-client:
+                  value:
+                    error: invalid_client
+                    error_description: Client authentication failed
+components:
+  schemas:
+    TokenRequest:
+      type: object
+      required:
+        - grant_type
+        - client_id
+        - client_secret
+      properties:
+        grant_type:
+          type: string
+          enum:
+            - client_credentials
+        client_id:
+          type: string
+        client_secret:
+          type: string
+    Token:
+      type: object
+      required:
+        - access_token
+        - token_type
+        - expires_in
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+        expires_in:
+          type: integer
+        authorization:
+          type: string
+          description: Bearer and the access token, ready to use as an Authorization header (workaround, see above)
+    TokenError:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+        error_description:
+          type: string

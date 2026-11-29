@@ -1,0 +1,49 @@
+asyncapi: 3.0.0
+info:
+  title: Pastry order events
+  version: 1.0.0
+  description: Events the pastry order service publishes on Kafka once an order is prepared.
+defaultContentType: application/json
+channels:
+  orderConfirmed:
+    address: pastry-orders-confirmed
+    messages:
+      orderConfirmed:
+        $ref: '#/components/messages/OrderConfirmed'
+operations:
+  publishOrderConfirmed:
+    action: send
+    summary: The order service tells that an order is ready
+    channel:
+      $ref: '#/channels/orderConfirmed'
+    messages:
+      - $ref: '#/channels/orderConfirmed/messages/orderConfirmed'
+components:
+  messages:
+    OrderConfirmed:
+      name: OrderConfirmed
+      correlationId:
+        description: The id of the order the event is about
+        location: $message.payload#/orderId
+      payload:
+        type: object
+        required:
+          - orderId
+          - status
+        properties:
+          orderId:
+            type: string
+          status:
+            type: string
+            enum:
+              - CONFIRMED
+              - CANCELLED
+          readyAt:
+            type: string
+            format: date-time
+      examples:
+        - name: eclairs-confirmed
+          payload:
+            orderId: ord-42
+            status: CONFIRMED
+            readyAt: '2026-10-22T14:00:00Z'

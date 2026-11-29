@@ -1,0 +1,1715 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arazzo dans Microcks</title>
+<link rel="icon" href="microcks.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Microcks tokens (webapp/src/main/webapp/src/styles.css) */
+:root {
+  --masthead: #030303; --masthead-line: #39a5dc;
+  --nav-bg: #292e34; --nav-border: #1d1f22; --nav-text: #d1d1d1; --nav-active-bg: #393f44; --nav-active-bar: #39a5dc;
+  --background: #ffffff; --surface-subtle: #f5f5f5; --surface-muted: #f1f1f1; --surface-hover: #edf8ff; --surface-border: #ededed;
+  --text-default: #4d5258; --text-strong: #363636; --text-secondary: #6a6e73; --text-muted: #9c9c9c;
+  --divider: #eaeaea; --border-muted: #ccc;
+  --primary-500: #0088ce; --primary-400: #00659c; --primary-deep: #004368; --primary-tint: #def3ff; --brand-blue: #39a5dc;
+  --event-accent: #ec7a08;
+  --success: #3f9c35; --danger: #cc0000; --danger-bar: #dd1f26; --danger-tint: #fff5f5;
+  --warning-tint: #fcf6e4; --warning-text: #7d5a00; --status-warning: #efaa00;
+  --service-accent: #1565c0; --service-dark: #0d47a1; --service-bg: #e3f2fd;
+  --operation-accent: #ef6c00; --operation-dark: #e65100; --operation-bg: #fff3e0;
+  --user-accent: #2e7d32; --user-dark: #1b5e20; --user-bg: #e8f5e9;
+  --code-bg: #fafbfd; --card-shadow: 0 1px 1px rgba(3,3,3,.175);
+  --mono: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --background: #263140; --surface-subtle: #292e34; --surface-muted: #292e34; --surface-hover: #364459; --surface-border: #364459;
+    --text-default: #e6e6e6; --text-strong: #ffffff; --text-secondary: #c8c8c8; --text-muted: #a9a9a9;
+    --divider: #364459; --border-muted: #4a5568;
+    --primary-500: #40b7f2; --primary-400: #47c2ff; --primary-deep: #9fdcff; --primary-tint: #1a2f3d;
+    --success: #81c784; --danger: #ff8a80; --danger-tint: #3a2427; --warning-tint: #3a3322; --warning-text: #f2c75c;
+    --service-accent: #64b5f6; --service-dark: #90caf9; --service-bg: #1a2f3d;
+    --operation-accent: #ff9800; --operation-dark: #ffb74d; --operation-bg: #3d2817;
+    --user-accent: #81c784; --user-dark: #a5d6a7; --user-bg: #1f2e22;
+    --code-bg: #1a2332; --card-shadow: 0 1px 1px rgba(3,3,3,.825);
+  }
+}
+:root[data-theme="dark"] {
+  --background: #263140; --surface-subtle: #292e34; --surface-muted: #292e34; --surface-hover: #364459; --surface-border: #364459;
+  --text-default: #e6e6e6; --text-strong: #ffffff; --text-secondary: #c8c8c8; --text-muted: #a9a9a9;
+  --divider: #364459; --border-muted: #4a5568;
+  --primary-500: #40b7f2; --primary-400: #47c2ff; --primary-deep: #9fdcff; --primary-tint: #1a2f3d;
+  --success: #81c784; --danger: #ff8a80; --danger-tint: #3a2427; --warning-tint: #3a3322; --warning-text: #f2c75c;
+  --service-accent: #64b5f6; --service-dark: #90caf9; --service-bg: #1a2f3d;
+  --operation-accent: #ff9800; --operation-dark: #ffb74d; --operation-bg: #3d2817;
+  --user-accent: #81c784; --user-dark: #a5d6a7; --user-bg: #1f2e22;
+  --code-bg: #1a2332; --card-shadow: 0 1px 1px rgba(3,3,3,.825);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--background); color: var(--text-default); font: 14px/1.55 "Open Sans", Helvetica, Arial, sans-serif; }
+a { color: var(--primary-500); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code, pre { font-family: var(--mono); font-size: 12.5px; }
+code { background: var(--surface-muted); color: var(--text-strong); padding: 1px 5px; border-radius: 2px; }
+pre { background: var(--code-bg); border: 1px solid var(--divider); padding: 10px 12px; overflow: auto; margin: 8px 0; border-radius: 1px; color: var(--text-strong); }
+
+/* Masthead + vertical nav, like the Microcks shell */
+.masthead { position: sticky; top: 0; z-index: 10; height: 58px; background: var(--masthead); border-top: 2px solid var(--masthead-line); display: flex; align-items: center; gap: 18px; padding: 0 20px; color: #fff; }
+.masthead img { height: 30px; }
+.masthead .product { font-size: 15px; font-weight: 300; color: #d1d1d1; border-left: 1px solid #444; padding-left: 16px; }
+.masthead .product b { font-weight: 600; color: #fff; }
+.masthead .spacer { flex: 1; }
+.masthead a, .masthead button { color: #fff; background: none; border: 0; font: 400 13px "Open Sans", sans-serif; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.masthead a:hover, .masthead button:hover { color: var(--masthead-line); text-decoration: none; }
+.shell { display: grid; grid-template-columns: 220px 1fr; min-height: calc(100vh - 58px); }
+nav { background: var(--nav-bg); position: sticky; top: 58px; height: calc(100vh - 58px); overflow: auto; }
+nav button { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--nav-border); border-left: 3px solid transparent; height: 58px; padding: 0 16px 0 20px; color: var(--nav-text); font: 400 14px "Open Sans", sans-serif; cursor: pointer; }
+nav button .n { width: 22px; height: 22px; border-radius: 50%; border: 1px solid #72767b; display: inline-grid; place-items: center; font-size: 11px; color: #d1d1d1; flex: none; }
+nav button:hover { background: var(--nav-active-bg); color: #fff; }
+nav button.active { background: var(--nav-active-bg); border-left-color: var(--nav-active-bar); color: #fff; font-weight: 600; }
+nav button.active .n { background: var(--nav-active-bar); border-color: var(--nav-active-bar); color: #030303; }
+nav button.sub { height: 40px; padding-left: 56px; font-size: 13px; background: #23272b; border-bottom-color: #1d1f22; }
+nav button.sub.active { background: var(--nav-active-bg); font-weight: 600; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0; border-bottom: 1px solid var(--border-muted); margin: 18px 0 0; }
+.tab { background: none; border: 0; border-bottom: 3px solid transparent; padding: 9px 16px; font: 400 14px "Open Sans", sans-serif; color: var(--text-default); cursor: pointer; margin-bottom: -1px; }
+.tab:hover { color: var(--primary-500); }
+.tab.active { border-bottom-color: var(--primary-500); color: var(--text-strong); font-weight: 600; }
+.tab .count { display: inline-block; min-width: 20px; padding: 1px 6px; margin-left: 4px; border-radius: 10px; background: var(--surface-muted); color: var(--text-secondary); font-size: 11px; font-weight: 700; }
+.tab:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: -2px; }
+nav .hint { color: #8b8d8f; font-size: 12px; padding: 14px 20px; }
+
+main { padding: 26px 34px 70px; max-width: 1240px; }
+section { display: none; }
+section.active { display: block; }
+h1 { font-weight: 300; font-size: 30px; color: var(--text-strong); margin: 0 0 6px; }
+h2 { font-weight: 300; font-size: 28px; color: var(--text-strong); margin: 0 0 6px; }
+h3 { font-weight: 600; font-size: 15px; color: var(--text-strong); margin: 16px 0 6px; }
+.lead { color: var(--text-default); font-size: 15px; margin: 0 0 20px; max-width: 900px; }
+.say { border-left: 3px solid var(--event-accent); background: var(--warning-tint); color: var(--text-strong); padding: 9px 13px; margin: 16px 0; font-size: 13px; }
+.say::before { content: "À dire · "; font-weight: 700; color: var(--warning-text); }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.card { border: 1px solid var(--surface-border); border-top: 2px solid var(--primary-500); background: var(--background); box-shadow: var(--card-shadow); padding: 12px 16px; }
+.card h3 { margin-top: 2px; }
+ul.tight { margin: 4px 0; padding-left: 18px; }
+ul.tight li { margin: 3px 0; }
+
+.btn { font: 600 13px "Open Sans", sans-serif; border: 1px solid #bbb; background: linear-gradient(#fafafa, #ededed); color: var(--text-strong); padding: 5px 12px; border-radius: 1px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+:root[data-theme="dark"] .btn { background: #393f44; border-color: #4a5568; color: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn { background: #393f44; border-color: #4a5568; color: #fff; } }
+.btn:hover { border-color: var(--primary-500); text-decoration: none; }
+.btn:focus-visible, nav button:focus-visible, .masthead button:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 1px; }
+.btn.primary { background: linear-gradient(#39a5dc, #0088ce); border-color: #00659c; color: #fff; }
+.btn.primary:hover { background: #00659c; }
+.btn.link { border-color: transparent; background: none; color: var(--primary-500); padding: 5px 6px; font-weight: 400; }
+.btn[disabled] { opacity: .55; cursor: progress; }
+
+.pill { display: inline-block; font: 700 10.5px/1 "Open Sans", sans-serif; letter-spacing: .02em; padding: 4px 8px; border-radius: 12px; text-transform: uppercase; white-space: nowrap; margin-right: 4px; }
+.pill.story { background: var(--primary-tint); color: var(--primary-deep); }
+.pill.ok { border: 1.5px solid var(--success); color: var(--success); }
+.pill.ko { border: 1.5px solid var(--danger); color: var(--danger); }
+.pill.run { border: 1.5px solid var(--primary-500); color: var(--primary-500); }
+.pill.todo { border: 1.5px solid var(--status-warning); color: var(--warning-text); }
+.pill.muted { background: var(--surface-muted); color: var(--text-secondary); }
+
+/* Who is called: the three kinds of nodes, as in Live Traces */
+.who { display: inline-flex; align-items: center; gap: 5px; border: 1.5px solid; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.who small { font-weight: 400; opacity: .85; }
+.who.minion { border-color: var(--operation-accent); background: var(--operation-bg); color: var(--operation-dark); }
+.who.mock { border-color: var(--service-accent); background: var(--service-bg); color: var(--service-dark); }
+.who.app { border-color: var(--user-accent); background: var(--user-bg); color: var(--user-dark); }
+.who.none { border-color: var(--border-muted); background: var(--surface-muted); color: var(--text-secondary); }
+.flow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.flow .arrow { color: var(--text-muted); font-size: 12px; }
+.flow .arrow em { font-style: normal; font-family: var(--mono); font-size: 11px; }
+
+.legend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 10px 0 6px; }
+.legend > div { border: 1px solid var(--surface-border); background: var(--surface-subtle); padding: 10px 12px; font-size: 13px; }
+.legend .who { margin-bottom: 6px; }
+
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 12px 0; border-top: 1px solid var(--divider); border-bottom: 1px solid var(--divider); margin: 14px 0 4px; }
+.toolbar .docs { margin-left: auto; }
+.group { margin: 30px 0 8px; }
+.group-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.group-head h3 { font-size: 20px; font-weight: 300; margin: 0; color: var(--text-strong); }
+.group-head .path { font-family: var(--mono); font-size: 12px; color: var(--text-secondary); }
+.group-intro { background: var(--surface-subtle); border: 1px solid var(--surface-border); padding: 10px 14px; margin: 8px 0 10px; }
+.group-intro p { margin: 4px 0; }
+
+.scenario { border: 1px solid var(--surface-border); background: var(--background); margin: 10px 0; box-shadow: var(--card-shadow); }
+.scenario .top { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(360px, 1.25fr); }
+.scenario .left { padding: 12px 16px; border-right: 1px solid var(--surface-border); }
+.scenario .right { padding: 12px 16px; background: var(--surface-subtle); }
+.scenario .title { font-size: 16px; color: var(--primary-500); font-weight: 400; margin-bottom: 4px; }
+.scenario .meta { margin-bottom: 8px; }
+.scenario .meta code { color: var(--primary-500); font-weight: 600; background: none; padding: 0; }
+.label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text-secondary); margin: 10px 0 3px; }
+.what { margin: 0; }
+.expect { color: var(--text-default); font-size: 13px; }
+.actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+.run-anim { padding: 4px 16px 12px; border-top: 1px solid var(--surface-border); }
+.placeholder { color: var(--text-muted); font-style: italic; font-size: 13px; }
+
+.result .head { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.calls { width: 100%; border-collapse: collapse; font-size: 12px; }
+.calls td { padding: 4px 6px; border-bottom: 1px solid var(--surface-border); vertical-align: top; }
+.calls td.idx { color: var(--text-muted); width: 18px; }
+.calls td.step { font-family: var(--mono); color: var(--text-strong); white-space: nowrap; }
+.calls .st { font-weight: 700; font-size: 11px; }
+.calls .st.PASSED { color: var(--success); } .calls .st.FAILED { color: var(--danger); } .calls .st.NOT_RUN { color: var(--text-muted); }
+.calls .url { font-family: var(--mono); font-size: 11px; color: var(--text-secondary); overflow-wrap: anywhere; display: block; margin-top: 2px; }
+.calls .msg { color: var(--danger); display: block; margin-top: 2px; }
+.outputs { margin-top: 8px; font-family: var(--mono); font-size: 12px; color: var(--text-strong); overflow-wrap: anywhere; }
+.err { color: var(--danger); overflow-wrap: anywhere; }
+.alert { background: var(--danger-tint); border-left: 3px solid var(--danger-bar); padding: 6px 10px; margin-top: 8px; font-size: 12.5px; color: var(--text-strong); }
+.alert.info { background: var(--primary-tint); border-left-color: var(--primary-500); }
+.trace { margin-top: 10px; border-top: 1px dashed var(--border-muted); padding-top: 8px; }
+.trace ul { margin: 4px 0; padding: 0; }
+.trace li { font-family: var(--mono); font-size: 11.5px; list-style: none; padding: 2px 0; overflow-wrap: anywhere; }
+.trace li.warn { color: var(--operation-dark); font-weight: 600; }
+.example-line { padding: 6px 0; border-bottom: 1px solid var(--surface-border); }
+.example-line b { font-family: var(--mono); font-size: 12.5px; color: var(--text-strong); margin-right: 6px; }
+pre.log { max-height: 280px; font-size: 11.5px; }
+
+table.plain { border-collapse: collapse; width: 100%; font-size: 13px; }
+table.plain th, table.plain td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--divider); vertical-align: top; }
+table.plain th { font-weight: 600; color: var(--text-strong); background: var(--surface-subtle); }
+
+svg text { font-family: "Open Sans", sans-serif; }
+.diagram { width: 100%; height: auto; border: 1px solid var(--surface-border); background: var(--surface-subtle); }
+
+/* Questions & answers */
+.qa-theme { font: 300 20px "Open Sans", sans-serif; color: var(--text-strong); margin: 26px 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--divider); }
+.qa { padding: 10px 0 12px; border-bottom: 1px solid var(--surface-border); }
+.qa .q { font-weight: 600; color: var(--text-strong); font-size: 15px; margin: 0 0 4px; }
+.qa .a { margin: 0; white-space: pre-line; }
+.qa .refs { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; }
+.qa .refs code { font-size: 11.5px; }
+
+/* Animated flow diagrams */
+.fd { border: 1px solid var(--surface-border); background: var(--background); margin: 10px 0; }
+.fd-svg { width: 100%; height: auto; display: block; }
+.fd-frame rect { fill: var(--surface-hover); fill-opacity: .55; stroke: var(--brand-blue); stroke-width: 2; stroke-dasharray: 7 5; }
+.fd-frame-label { font: 700 16px "Open Sans", sans-serif; fill: var(--text-strong); }
+.fd-frame-sub { font: 400 12px "Open Sans", sans-serif; fill: var(--text-secondary); }
+.fd-node.core rect { fill: var(--background); stroke: var(--primary-500); stroke-width: 2; }
+.fd-node.core text { fill: var(--primary-deep); }
+.fd-node rect { stroke-width: 1.5; transition: stroke-width .2s, filter .2s; }
+.fd-node.minion rect { fill: var(--operation-bg); stroke: var(--operation-accent); }
+.fd-node.mock rect { fill: var(--service-bg); stroke: var(--service-accent); }
+.fd-node.app rect { fill: var(--user-bg); stroke: var(--user-accent); }
+.fd-node.none rect { fill: var(--surface-muted); stroke: var(--border-muted); stroke-dasharray: 5 4; }
+.fd-node.ui rect { fill: var(--background); stroke: var(--text-secondary); }
+.fd-node.store rect { fill: var(--surface-muted); stroke: var(--text-secondary); }
+.fd-label { font: 600 13px "Open Sans", sans-serif; }
+.fd-sub { font: 400 11px "Open Sans", sans-serif; opacity: .85; }
+.fd-node.minion text { fill: var(--operation-dark); } .fd-node.mock text { fill: var(--service-dark); }
+.fd-node.app text { fill: var(--user-dark); } .fd-node.none text, .fd-node.ui text, .fd-node.store text { fill: var(--text-strong); }
+.fd-node.flash-req rect { stroke-width: 4; filter: drop-shadow(0 0 6px var(--primary-500)); }
+.fd-node.flash-ok rect { stroke: var(--success); stroke-width: 4; filter: drop-shadow(0 0 6px var(--success)); }
+.fd-node.flash-ko rect { stroke: var(--danger); stroke-width: 4; filter: drop-shadow(0 0 6px var(--danger)); }
+.fd-node.flash-warn rect { stroke: var(--operation-accent); stroke-width: 4; filter: drop-shadow(0 0 6px var(--operation-accent)); }
+.fd-node.busy rect { animation: fd-pulse 1s ease-in-out infinite; }
+@keyframes fd-pulse { 50% { stroke-width: 4; } }
+.fd-edge { stroke: var(--border-muted); stroke-width: 1.5; stroke-dasharray: 4 5; }
+.fd-edge.hot { stroke: var(--primary-500); stroke-width: 2.5; stroke-dasharray: none; }
+.fd-count { fill: var(--primary-500); font: 700 13px "Open Sans", sans-serif; }
+.fd-packet circle { fill: var(--primary-500); stroke: var(--background); stroke-width: 2; }
+.fd-packet.ok circle { fill: var(--success); } .fd-packet.ko circle { fill: var(--danger); } .fd-packet.warn circle { fill: var(--operation-accent); }
+.fd-packet text { font: 600 11.5px SFMono-Regular, Menlo, monospace; fill: var(--text-strong); paint-order: stroke; stroke: var(--background); stroke-width: 5px; stroke-linejoin: round; }
+.fd-caption { display: flex; align-items: center; gap: 10px; padding: 8px 12px; min-height: 42px; border-top: 1px solid var(--surface-border); background: var(--surface-subtle); font-size: 13.5px; color: var(--text-strong); }
+.fd-caption .fd-n { flex: none; font: 700 11px "Open Sans", sans-serif; color: var(--text-secondary); min-width: 38px; }
+.fd-caption.ok { box-shadow: inset 3px 0 var(--success); } .fd-caption.ko { box-shadow: inset 3px 0 var(--danger); }
+.fd-caption.warn { box-shadow: inset 3px 0 var(--operation-accent); } .fd-caption.req { box-shadow: inset 3px 0 var(--primary-500); }
+.fd-note { padding: 5px 12px; border-bottom: 1px dashed var(--border-muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--warning-text); background: var(--warning-tint); }
+.fd-bar { display: flex; gap: 6px; align-items: center; padding: 6px 10px; border-top: 1px solid var(--surface-border); }
+.fd-bar .spacer { flex: 1; }
+.fd-bar .btn { padding: 3px 9px; font-size: 12px; }
+
+@media (max-width: 960px) {
+  .shell { grid-template-columns: 1fr; }
+  nav { position: static; height: auto; display: flex; flex-wrap: wrap; }
+  nav button { width: auto; height: 42px; border-left: 0; border-bottom: 3px solid transparent; }
+  nav button.active { border-bottom-color: var(--nav-active-bar); }
+  nav .hint { display: none; }
+  main { padding: 18px 16px 40px; }
+  .grid2, .grid3, .legend, .scenario .top { grid-template-columns: 1fr; }
+  .scenario .left { border-right: 0; border-bottom: 1px solid var(--surface-border); }
+  .masthead .product { display: none; }
+}
+</style>
+</head>
+<body>
+<header class="masthead">
+  <img src="microcks-logo-white-name.png" alt="Microcks">
+  <span class="product"><b>Arazzo</b> · des parcours d'API joués par Microcks</span>
+  <span class="spacer"></span>
+  <a href="http://localhost:5173/workflows" target="_blank" rel="noopener">Ouvrir Microcks ↗</a>
+  <button onclick="toggleTheme()" aria-label="Thème clair ou sombre">◐ Thème</button>
+</header>
+<div class="shell">
+  <nav id="nav"><div id="navItems"></div><p class="hint">← → pour passer d'une section à l'autre</p></nav>
+  <main id="main">
+
+<section data-title="Le problème">
+  <h1>Arazzo dans Microcks</h1>
+  <p class="lead">Tester des <b>parcours</b> sur les API que Microcks connaît déjà, contre ses mocks ou contre les vraies implémentations.</p>
+  <div class="grid2">
+    <div class="card">
+      <h3>Aujourd'hui</h3>
+      <ul class="tight">
+        <li>Microcks mocke et teste <b>chaque opération</b> pour elle-même, à partir de ses exemples.</li>
+        <li>Les bugs d'intégration se cachent <b>entre</b> les appels : l'id renvoyé par <code>list</code> n'est pas lisible par <code>detail</code>, une saga ne compense pas…</li>
+        <li>Les mocks peuvent être conformes <b>un par un</b> sans former <b>aucun scénario cohérent</b>.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Demandes de la communauté</h3>
+      <ul class="tight">
+        <li><a href="https://github.com/microcks/microcks/issues/1665" target="_blank" rel="noopener">#1665</a> tester des workflows d'API</li>
+        <li><a href="https://github.com/microcks/microcks/issues/1635" target="_blank" rel="noopener">#1635</a> Arazzo comme entrée de l'AI Copilot</li>
+        <li><a href="https://github.com/microcks/microcks/issues/1039" target="_blank" rel="noopener">#1039</a> déclencheurs sync → async</li>
+      </ul>
+    </div>
+  </div>
+  <div class="say">On ne crée pas de nouveau DSL : Arazzo est une spec OAI, comme OpenAPI et AsyncAPI. Le contrat reste la source de vérité, pour les mocks comme pour les tests.</div>
+</section>
+
+<section data-title="Arazzo en 1 minute">
+  <h2>Arazzo en une minute</h2>
+  <p class="lead">Une spécification de l'OpenAPI Initiative qui décrit des enchaînements d'appels entre des opérations OpenAPI existantes.</p>
+  <div class="grid2">
+<div>
+<pre># cockpit/samples/order-tracking/order-tracking.arazzo.yaml (extrait)
+arazzo: 1.0.1
+sourceDescriptions:
+  - name: orderStatusApi
+    url: ./order-status.openapi.yaml
+    type: openapi
+workflows:
+  - workflowId: waitUntilReady
+    inputs:
+      properties: { orderId: { type: string } }
+      required: [orderId]
+    steps:
+      - stepId: pollStatus
+        operationId: getOrderStatus
+        parameters:
+          - { name: id, in: path, value: $inputs.orderId }
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: $response.body#/status == 'ready'
+        onFailure:
+          - { name: notReadyYet, type: retry,
+              retryAfter: 1, retryLimit: 5 }
+        outputs:
+          status: $response.body#/status
+      - stepId: readOrder
+        operationId: getOrder
+        parameters:
+          - { name: id, in: path, value: $inputs.orderId }
+        outputs:
+          item: $response.body#/item</pre>
+<p class="placeholder" style="margin:0">Joué dans l'onglet « Retry &amp; end » de la démo.</p>
+</div>
+    <div>
+      <table class="plain">
+        <tr><th>Concept</th><th>Rôle</th></tr>
+        <tr><td><code>sourceDescriptions</code></td><td>les contrats OpenAPI utilisés, donc les API déjà présentes dans Microcks</td></tr>
+        <tr><td><code>steps</code></td><td>un appel d'opération, avec ses paramètres et son body</td></tr>
+        <tr><td><code>$inputs</code>, <code>$steps.x.outputs</code></td><td>le passage de données entre les étapes (expressions runtime)</td></tr>
+        <tr><td><code>successCriteria</code></td><td>les assertions : conditions simples (<code>$statusCode</code>, JSON pointer du body) et <code>regex</code> ; pas encore JSONPath ni XPath</td></tr>
+        <tr><td><code>onFailure</code> / <code>onSuccess</code></td><td><code>retry</code> (sur échec) et <code>end</code> sont supportés. <code>goto</code>, les actions réutilisables et les actions au niveau du workflow sont refusés à l'import</td></tr>
+        <tr><td><code>dependsOn</code> <small>(1.1)</small></td><td>sur une étape : les étapes dont elle dépend. L'ordre de la liste se relâche, le diagramme montre des branches parallèles. Le <code>dependsOn</code> d'un workflow est refusé</td></tr>
+        <tr><td><code>outputs</code></td><td>le résultat du parcours</td></tr>
+      </table>
+      <div class="say">Dans Microcks, une source est reliée à une API par <b>nom + version</b>, comme partout. Arazzo ne les porte pas, donc on les fournit dans un artefact secondaire <code>ArazzoMetadata</code>, sur le modèle d'<code>APIMetadata</code> ; les exemples nommés vont dans un <code>ArazzoExamples</code>, sur le modèle d'<code>APIExamples</code>. On ne modifie jamais le document Arazzo importé.</div>
+    </div>
+  </div>
+</section>
+
+<section data-title="Ce que ça apporte">
+  <h2>Ce que ça apporte</h2>
+  <p class="lead">Un même document Arazzo sert trois usages.</p>
+  <div class="grid3">
+    <div class="card"><h3>Des mocks cohérents</h3>
+      <div class="flow"><span class="who minion">Microcks</span><span class="arrow">→</span><span class="who mock">Mocks</span></div>
+      <p>On joue le workflow <b>contre les mocks</b>. Quand une étape échoue faute d'exemple, Microcks indique celui qui manque, par exemple « GetPastryByName name=Baba Rhum ».</p>
+      <p><span class="pill ok">livré</span></p></div>
+    <div class="card"><h3>Une implémentation qui respecte un parcours</h3>
+      <div class="flow"><span class="who minion">Microcks</span><span class="arrow">→</span><span class="who app">Ton service</span></div>
+      <p>On joue le même workflow <b>contre l'implémentation</b> : enchaînement, passage de données, schéma des réponses, retry. Avec des exemples nommés et leurs outputs attendus.</p>
+      <p><span class="pill ok">livré</span></p></div>
+    <div class="card"><h3>Une application qui suit un parcours</h3>
+      <div class="flow"><span class="who app">Ton app</span><span class="arrow">→</span><span class="who mock">Mocks</span><span class="arrow">⇐ vérifié par</span><span class="who minion">Microcks</span></div>
+      <p>Côté <b>consommateur</b> : l'application ouvre une <b>session</b>, appelle les mocks, et Microcks vérifie l'ordre, les données passées d'une étape à l'autre et le contrat de chaque appel. On peut faire échouer une étape pour vérifier la compensation.</p>
+      <p><span class="pill ok">livré</span></p></div>
+  </div>
+  <h3>Dans l'UI Microcks</h3>
+  <ul class="tight">
+    <li>Import par upload ou par URL (Importers), avec une boîte de dialogue qui relie les sources aux API Microcks.</li>
+    <li>Une page <b>Workflows</b>, et le détail d'un workflow en vue <b>Steps</b> ou <b>Diagram</b>.</li>
+    <li>La boîte <b>Run</b> (mocks ou implémentations, secret, timeout, validation de schéma, choix d'un exemple), la page de résultat et l'historique.</li>
+    <li>Sur la page d'une API, les workflows qui l'utilisent.</li>
+    <li>Une <b>Mock URL</b> par workflow, qui le joue sur les mocks, avec un curl prêt à copier.</li>
+    <li>Dans <b>Live Traces</b>, les appels aux mocks marqués du run Arazzo d'où ils viennent (baggage W3C).</li>
+    <li>La <b>vérification d'une session</b> sur la page de run et dans l'historique, avec les appels inattendus.</li>
+  </ul>
+</section>
+
+<section data-title="Démo pilotée">
+  <h2>Démo pilotée</h2>
+  <p class="lead">Chaque « Lancer » agit pour de vrai : un <b>run</b> demandé à l'API REST de Microcks, qui le confie au <b>minion Arazzo</b> ; une <b>session</b> ouverte dans Microcks pendant qu'une vraie app travaille ; ou un script autorisé de <code>cockpit/scripts/</code>. La page montre ensuite, étape par étape, <b>ce qui a réellement été appelé</b>.</p>
+  <div class="legend">
+    <div><span class="who minion">Minion Arazzo</span><br>Joue le workflow d'un run : il fait les appels HTTP, évalue les critères, enchaîne les outputs et rend compte à Microcks. Une session n'en a pas besoin.</div>
+    <div><span class="who mock">Mock Microcks</span><br>Une réponse <b>fabriquée</b> par l'instance Microcks à partir des exemples du contrat, sous <code>localhost:8080/rest/&lt;API&gt;/&lt;version&gt;</code>. Aucun vrai service derrière.</div>
+    <div><span class="who app">Vraie application</span><br>Un service qui tourne pour de vrai : l'app saga .NET sur <code>localhost:5080</code> et sa version buggée sur <code>:5081</code>, l'orchestrateur assurance .NET sur <code>:5180</code>.</div>
+  </div>
+  <p class="alert info" style="margin:4px 0 0">Dans les schémas, le <b>cadre bleu pointillé est l'instance Microcks</b> : sa webapp, son minion Arazzo et ses mocks. Tout ce qui est en dehors du cadre est une vraie application. Les schémas « Le run, rejoué pas à pas » sont construits à partir des données du run ou de la session ; les schémas « Voir le principe » sont des <b>animations de principe</b>, écrites à la main.</p>
+  <div class="toolbar">
+    <button class="btn primary" onclick="script('seed', this)" title="Samples du cockpit, puis contrats de la démo assurance">Importer tous les samples</button>
+    <button class="btn" onclick="script('start-saga', this)">Démarrer l'app saga</button>
+    <button class="btn" onclick="script('reset', this)" title="Vide la base, redémarre Microcks et le minion, puis réimporte les samples et les contrats assurance">Repartir d'une base vide</button>
+    <button class="btn link" onclick="refreshDocs()">Relire les documents</button>
+    <span class="docs" id="docsStatus"></span>
+  </div>
+  <pre id="scriptOut" class="log" hidden></pre>
+  <div id="scenarios"></div>
+</section>
+
+<section data-title="Architecture">
+  <h2>Architecture</h2>
+  <p class="lead">Le parcours d'un run, animé, puis le détail des composants.</p>
+  <div id="archAnim"></div>
+  <h3>Les composants</h3>
+  <svg class="diagram" viewBox="0 0 1100 470" role="img" aria-label="Architecture Arazzo dans Microcks">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--text-secondary)"/></marker>
+    </defs>
+    <rect x="20" y="20" width="230" height="110" fill="var(--background)" stroke="var(--border-muted)"/>
+    <text x="35" y="45" font-weight="600" fill="var(--text-strong)" font-size="14">UI Angular</text>
+    <text x="35" y="67" fill="var(--text-default)" font-size="12">Workflows · détail Steps/Diagram</text>
+    <text x="35" y="85" fill="var(--text-default)" font-size="12">Run · résultat · historique</text>
+    <text x="35" y="103" fill="var(--text-default)" font-size="12">Import + liaison des sources</text>
+    <text x="35" y="121" fill="var(--text-default)" font-size="12">Page API → ses workflows</text>
+    <rect x="320" y="20" width="360" height="270" fill="var(--service-bg)" stroke="var(--service-accent)" stroke-width="1.5"/>
+    <text x="335" y="45" font-weight="600" fill="var(--service-dark)" font-size="14">Webapp Microcks (Spring Boot)</text>
+    <text x="335" y="68" fill="var(--text-default)" font-size="12">web/ 6 contrôleurs Arazzo*Controller · Mock URL · sessions</text>
+    <text x="335" y="86" fill="var(--text-default)" font-size="12">service/ ArazzoDocumentService · ArazzoRunService</text>
+    <text x="335" y="104" fill="var(--text-default)" font-size="12">ArazzoSessionService · HttpArazzoMinionClient (ACL)</text>
+    <text x="335" y="122" fill="var(--text-default)" font-size="12">repository/ Documents · Sources · WorkflowResult · Sessions</text>
+    <text x="335" y="140" fill="var(--text-default)" font-size="12">Mocks existants /rest/… (+ appels d'une session)</text>
+    <rect x="335" y="160" width="330" height="56" fill="var(--background)" stroke="var(--service-accent)" stroke-dasharray="4 3"/>
+    <text x="347" y="181" font-weight="600" fill="var(--service-dark)" font-size="12.5">Shared kernel  commons/util · util.arazzo</text>
+    <text x="347" y="201" fill="var(--text-default)" font-size="12">Reader · sous-ensemble · expressions (Jackson)</text>
+    <rect x="335" y="226" width="330" height="50" fill="var(--background)" stroke="var(--border-muted)"/>
+    <text x="347" y="246" font-weight="600" fill="var(--text-strong)" font-size="12.5">commons/model</text>
+    <text x="347" y="264" fill="var(--text-default)" font-size="12">ArazzoDocument · WorkflowResult (agrégat run + steps)</text>
+    <rect x="385" y="350" width="230" height="60" fill="var(--background)" stroke="var(--border-muted)"/>
+    <text x="400" y="375" font-weight="600" fill="var(--text-strong)" font-size="14">MongoDB</text>
+    <text x="400" y="395" fill="var(--text-default)" font-size="12">documents · runs · échanges · sessions</text>
+    <rect x="770" y="20" width="310" height="200" fill="var(--operation-bg)" stroke="var(--operation-accent)" stroke-width="1.5"/>
+    <text x="785" y="45" font-weight="600" fill="var(--operation-dark)" font-size="14">Minion Arazzo (Quarkus)</text>
+    <text x="785" y="68" fill="var(--text-default)" font-size="12">minions/arazzo, packages à plat comme async</text>
+    <text x="785" y="88" fill="var(--text-default)" font-size="12">RunResource  POST /api/runs → 202</text>
+    <text x="785" y="106" fill="var(--text-default)" font-size="12">ArazzoRunManager · WorkflowRunner</text>
+    <text x="785" y="124" fill="var(--text-default)" font-size="12">ConditionEvaluator · ResponseSchemaValidator</text>
+    <text x="785" y="142" fill="var(--text-default)" font-size="12">retry / end · secret · timeout</text>
+    <text x="785" y="160" fill="var(--text-default)" font-size="12">MicrocksRunReporter (comme le minion async)</text>
+    <text x="785" y="190" fill="var(--service-dark)" font-size="12">relit le document et évalue les</text>
+    <text x="785" y="206" fill="var(--service-dark)" font-size="12">expressions via util.arazzo</text>
+    <rect x="770" y="300" width="145" height="70" fill="var(--service-bg)" stroke="var(--service-accent)"/>
+    <text x="785" y="325" font-weight="600" fill="var(--service-dark)" font-size="13">Mocks Microcks</text>
+    <text x="785" y="345" fill="var(--text-default)" font-size="12">cible MOCKS</text>
+    <rect x="935" y="300" width="145" height="70" fill="var(--user-bg)" stroke="var(--user-accent)"/>
+    <text x="950" y="325" font-weight="600" fill="var(--user-dark)" font-size="13">Implémentations</text>
+    <text x="950" y="345" fill="var(--text-default)" font-size="11">cible IMPLEMENTATIONS</text>
+    <line x1="250" y1="75" x2="318" y2="75" stroke="var(--text-secondary)" marker-end="url(#arr)"/>
+    <text x="256" y="68" fill="var(--text-secondary)" font-size="11">/api/workflows</text>
+    <line x1="500" y1="290" x2="500" y2="348" stroke="var(--text-secondary)" marker-end="url(#arr)"/>
+    <line x1="680" y1="70" x2="768" y2="70" stroke="var(--text-secondary)" marker-end="url(#arr)"/>
+    <text x="688" y="62" fill="var(--text-secondary)" font-size="11">run request</text>
+    <text x="688" y="88" fill="var(--text-secondary)" font-size="10.5">doc brut + URLs</text>
+    <line x1="768" y1="135" x2="682" y2="135" stroke="var(--text-secondary)" marker-end="url(#arr)"/>
+    <text x="688" y="128" fill="var(--text-secondary)" font-size="11">step report</text>
+    <text x="688" y="152" fill="var(--text-secondary)" font-size="10.5">steps · outcome</text>
+    <line x1="842" y1="220" x2="842" y2="298" stroke="var(--text-secondary)" marker-end="url(#arr)"/>
+    <line x1="1007" y1="220" x2="1007" y2="298" stroke="var(--text-secondary)" marker-end="url(#arr)"/>
+    <text x="850" y="262" fill="var(--text-secondary)" font-size="11">HTTP</text>
+    <text x="1015" y="262" fill="var(--text-secondary)" font-size="11">HTTP + secret</text>
+    <text x="20" y="450" fill="var(--text-secondary)" font-size="12">Seul un contrat JSON (run request / step report) traverse la frontière webapp ↔ minion : le minion a son propre modèle de run.</text>
+  </svg>
+  <div class="grid2" style="margin-top:16px">
+    <div class="card"><h3>Côté webapp : les conventions Microcks</h3>
+      <ul class="tight">
+        <li>Bean dans <code>commons/model</code>, <code>MongoRepository</code>, <code>@Service</code>, refus via <code>MockRepositoryImportException</code>.</li>
+        <li>Import <b>tout ou rien</b> : un document hors du sous-ensemble est refusé en entier, avec la raison.</li>
+        <li><code>ArazzoMetadata</code> (liens nom + version) et <code>ArazzoExamples</code> (exemples nommés) : des artefacts secondaires, même mécanique qu'<code>APIMetadata</code> et <code>APIExamples</code>.</li>
+      </ul></div>
+    <div class="card"><h3>Côté runs : l'ADR « A′ »</h3>
+      <ul class="tight">
+        <li>Un agrégat dédié <code>WorkflowResult</code> possède le run et ses steps <b>ordonnés</b>. L'index est fixé par le minion ; chaque tentative de retry a son propre slot.</li>
+        <li>Les échanges sont stockés en <code>Request</code>/<code>Response</code> existants, sous un <code>testCaseId</code> = run + index.</li>
+        <li><b>Aucun</b> <code>TestResult</code> n'est créé : pas d'effet de bord sur la numérotation ni sur le score de conformité.</li>
+        <li>On réutilise <code>SecretRef</code>, le timeout et le pattern de reporting du minion async.</li>
+        <li>Une <b>session</b> se passe du minion : les mocks enregistrent les appels (collection à TTL), la webapp les vérifie, et le verdict est aussi un <code>WorkflowResult</code>, d'origine <code>SESSION</code>.</li>
+      </ul></div>
+  </div>
+</section>
+
+<section data-title="À discuter">
+  <h2>Points à discuter avec Laurent</h2>
+  <p class="lead">Les choix faits jusqu'ici, et ce qu'il faut trancher ensemble avant les PR upstream.</p>
+  <table class="plain">
+    <tr><th>Sujet</th><th>Choix actuel</th><th>Question</th></tr>
+    <tr><td>Stockage des runs</td><td><code>WorkflowResult</code> dédié, sans <code>TestResult</code></td><td>OK pour toi ? Faut-il exposer un résumé dans les métriques de conformité ?</td></tr>
+    <tr><td>Webapp ↔ minion</td><td>HTTP (POST /api/runs, puis rapports REST)</td><td>HTTP suffit-il, ou faut-il Kafka comme pour le minion async (scalabilité, plusieurs minions) ?</td></tr>
+    <tr><td>Overlays</td><td><code>kind: ArazzoMetadata</code> (liens) et <code>kind: ArazzoExamples</code> (exemples), comme <code>APIMetadata</code> et <code>APIExamples</code></td><td>Nom et forme des kinds : te conviennent-ils ?</td></tr>
+    <tr><td>Sous-ensemble</td><td>Import tout ou rien. Runs : étapes OpenAPI seulement (les étapes AsyncAPI sont lues, liées, affichées, mais pas jouées) ; <code>retry</code>/<code>end</code> ; <code>dependsOn</code> d'étape ; critères simples et regex. Refusés : <code>goto</code>, actions réutilisables, sous-workflows (<code>workflowId</code> d'étape), <code>operationPath</code>, paramètres <code>cookie</code>, <code>timeout</code> d'une étape HTTP</td><td>Dans quel ordre lever ces refus ? Et les expressions embarquées (<code>Bearer {$…}</code>) ?</td></tr>
+    <tr><td>Packaging</td><td>Module <code>minions/arazzo</code> dans le reactor racine</td><td>Image séparée, ou embarqué dans l'uber/native ?</td></tr>
+    <tr><td>Contribution upstream</td><td>Une story = une petite PR, rejouable via les tags <code>story/sN</code> (26 tags ; la boîte d'import de S14 porte le tag <code>story/s18</code>)</td><td>Quel rythme et quel ordre te conviennent pour relire ?</td></tr>
+    <tr><td>Sessions</td><td>Header <code>x-microcks-session</code> ou <code>baggage</code> W3C, appels gardés en Mongo à TTL (1 h au plus ouverte, 10 min après fermeture, réglables), verdict en <code>WorkflowResult</code></td><td>Le baggage passe tout seul en .NET 10 : faut-il en faire la voie recommandée ? Ces durées par défaut te vont-elles ?</td></tr>
+    <tr><td>CI</td><td>API REST prête</td><td><code>microcks-cli</code> et testcontainers <code>runWorkflow(...)</code> : qui porte quoi ?</td></tr>
+  </table>
+</section>
+
+<section data-title="Questions & réponses">
+  <h2>Questions &amp; réponses</h2>
+  <p class="lead">Les questions qu'on peut attendre sur le fonctionnement, l'impact sur le code existant, l'architecture et les risques, avec des réponses appuyées sur le code.</p>
+  <div id="qaList"><p class="placeholder">Chargement des questions…</p></div>
+</section>
+
+<section data-title="État & suite">
+  <h2>État et suite</h2>
+  <div class="grid2">
+    <div><table class="plain" id="stories"><tr><th>Story</th><th>Quoi</th><th>État</th></tr></table></div>
+    <div>
+      <div class="card"><h3>En chiffres</h3>
+        <ul class="tight">
+          <li><b>38 fichiers existants modifiés</b> seulement (+808 / −82) ; <b>431 fichiers ajoutés</b> (+55 300 lignes, dont 22 700 de production et 32 600 de tests).</li>
+          <li>Branche d'intégration <code>feature/arazzo</code> sur le fork (<code>2e6dde48</code>) : 27 merges, soit 23 stories (S1, S4 et S14 en deux merges) et un correctif de concurrence des sessions. Chaque story est taguée <code>story/sN</code> pour être rejouée en petites PR upstream.</li>
+          <li>Livraison en TDD outside-in. L'usage de l'IA sera déclaré dans chaque PR.</li>
+        </ul></div>
+      <div class="card" style="margin-top:14px"><h3>Montré aujourd'hui</h3>
+        <ul class="tight">
+          <li>Samples <code>cockpit/samples/</code> : saga .NET avec compensation, scénarios Pastry, retry/end sur un mock stateful, OIDC, et un document Arazzo 1.1 + AsyncAPI (importé et lié, pas encore jouable).</li>
+          <li>Démo assurance : un orchestrateur .NET vérifié par Arazzo des deux côtés, des mocks d'API de l'État et d'un LLM compatible OpenAI, un serveur MCP (reShapr) adossé à un mock Microcks, et Microcks qui remplace l'orchestrateur derrière un feature flip. Ses vrais cas se lancent depuis l'onglet <b>Assurance</b>.</li>
+          <li>8 tests xUnit de l'orchestrateur assurance, chacun avec sa session : 3 bugs plantés attrapés par la vérification, un client inconnu, une procédure collective qui coupe les analyses, deux dossiers en parallèle isolés, et un run côté fournisseur. Les 7 tests côté consommateur passent aussi en Testcontainers (image uber) ; le run côté fournisseur demande la stack, faute d'image du minion. Le baggage W3C se propage sans une ligne de code en .NET 10.</li>
+        </ul></div>
+      <div class="card" style="margin-top:14px"><h3>Avant de proposer upstream</h3>
+        <ul class="tight">
+          <li><b>Livrable</b> : image du minion, minion dans l'uber (runs avec Testcontainers), Helm et operator.</li>
+          <li><b>Sécurité</b> : protéger le lancement d'un run et encadrer les URL d'implémentation (SSRF).</li>
+          <li><b>Mongo</b> : index et rétention des runs et de leurs échanges.</li>
+          <li><b>Robustesse</b> : run perdu si le minion redémarre, step sans critère qui passe toujours. Les types ne sont pas contrôlés : un document avec <code>sourceDescriptions: 12</code> et <code>workflows: "x"</code> est importé (201), vide, et un workflow avec <code>steps: "nope"</code> est déclaré jouable.</li>
+          <li>La page d'une API affiche encore « never run » même après des runs (S12 ne lit pas l'historique de S11) : <code>GET /api/arazzo/services/{id}/workflows</code> rend <code>NEVER_RUN</code>.</li>
+          <li><b>Sessions</b> : <code>POST /api/arazzo/sessions</code> sans <code>documentId</code> répond 500 (NPE) au lieu de 400 ; un run contre les implémentations exige une URL pour chaque source du document, même celles que le workflow n'appelle pas ; le verdict d'une session porte <code>target: MOCKS</code> et ne liste pas les valeurs de body contrôlées dans <code>parameters</code>.</li>
+        </ul></div>
+      <div class="card" style="margin-top:14px"><h3>Ensuite</h3>
+        <ul class="tight">
+          <li><b>Async</b> : jouer les étapes <code>send</code> / <code>receive</code> d'Arazzo 1.1 en réutilisant les consumers du minion async (la lecture et la liaison sont livrées, S28).</li>
+          <li><b>CI</b> : <code>microcks-cli</code> et testcontainers <code>runWorkflow(...)</code> / sessions, sur l'API de S14 et S15.</li>
+          <li><b>AI Copilot</b> : générer des exemples cohérents le long d'un workflow (#1635).</li>
+          <li>Refresh de la page API (S13), dans une PR dédiée.</li>
+        </ul></div>
+    </div>
+  </div>
+</section>
+
+  </main>
+</div>
+
+<script>
+// The web UI of Microcks 2.0 (SvelteKit), started by scripts/start-microcks.sh.
+const MICROCKS_UI = 'http://localhost:5173';
+let activeGroup = 'saga';
+try { activeGroup = localStorage.getItem('arazzo-demo-group') || 'saga'; } catch (e) {}
+
+const SAGA = 'http://localhost:5080', SAGA_BUGGY = 'http://localhost:5081';
+const PAID = { pastry: 'Eclair Cafe', quantity: 2, card: '4242424242424242' };
+const REFUSED = { pastry: 'Eclair Cafe', quantity: 2, card: '4000000000000002' };
+// The saga instances a consumer-side session plays against, reached through the cockpit proxy.
+const APPS = {
+  saga: { base: '/saga', url: SAGA, label: 'App saga .NET', sub: ':5080', start: 'start-saga' },
+  'saga-buggy': { base: '/saga-buggy', url: SAGA_BUGGY, label: 'App saga buggée', sub: ':5081', start: 'start-saga-buggy' },
+};
+
+// Flow building blocks: who calls whom.
+const M = (label, sub) => ({ kind: 'minion', label, sub });
+const K = (label, sub) => ({ kind: 'mock', label, sub });
+const A = (label, sub) => ({ kind: 'app', label, sub });
+const X = (label) => ({ kind: 'none', label });
+const MINION = M('Minion Arazzo');
+// The base URL of a Microcks REST mock, as a run against implementations needs one for every source.
+const MOCK = name => `http://localhost:8080/rest/${encodeURIComponent(name)}/1.0.0`;
+
+const GROUPS = [
+  { key: 'saga', tab: 'Saga', title: 'Saga « commande Pastry »', path: 'cockpit/samples/pastry-order-saga',
+    intro: `<div class="flow"><span class="who minion">Minion Arazzo</span><span class="arrow">→ <em>POST /orders · GET /orders/{id}</em> →</span><span class="who app">App saga .NET <small>:5080</small></span><span class="arrow">→ <em>HTTP</em> →</span><span class="who mock">Pastry stock</span><span class="who mock">Payment</span><span class="who mock">Pastry delivery</span></div>
+      <p>Microcks joue <b>deux rôles à la fois</b> : il <b>teste</b> l'app saga avec le contrat Arazzo, et il <b>simule ses dépendances</b> (Stock, Payment, Delivery) à partir de leurs contrats OpenAPI. L'app est un vrai service .NET : elle réserve, paie, livre, et <b>compense</b> (libère la réservation) si le paiement est refusé.</p>
+      <p>Ce qu'on vérifie : l'<b>issue</b> de la saga, vue de l'extérieur. L'ordre des appels de l'app vers les mocks s'affiche ici depuis ses logs ; l'onglet <b>Côté consommateur</b> le fait vérifier par Microcks, dans une session.</p>`,
+    scenarios: [
+    { title: 'Commande payée, contre la vraie app', stories: ['S7', 'retry', 'S9'], doc: 'Pastry order saga', wf: 'orderIsConfirmed',
+      body: { inputs: PAID, validateSchema: true, implementations: { ordersApi: SAGA } },
+      flow: [MINION, A('App saga .NET', ':5080'), K('Stock · Payment · Delivery')],
+      what: 'Le minion passe une commande à l\'app, puis interroge son statut chaque seconde (retry) tant qu\'elle est PENDING. Pendant ce temps, l\'app réserve le stock, fait payer, puis planifie la livraison, en appelant les mocks Microcks.',
+      expect: 'SUCCESS : placeOrder 202, puis waitForConfirmation rejoué chaque seconde tant que la commande est PENDING (3 tentatives en pratique) ; outputs CONFIRMED et dlv-2001.', trace: 'saga' },
+    { title: 'Carte refusée : la saga compense', stories: ['S7', 'retry'], doc: 'Pastry order saga', wf: 'refusedPaymentIsCompensated',
+      body: { inputs: REFUSED, validateSchema: true, implementations: { ordersApi: SAGA } },
+      flow: [MINION, A('App saga .NET', ':5080'), K('Stock · Payment · Delivery')],
+      what: 'Même parcours avec une carte que le mock Payment refuse (402). L\'app doit annuler la commande et libérer la réservation : DELETE sur le mock Stock.',
+      expect: 'SUCCESS après 3 tentatives de waitForCompensation : CANCELLED, PAYMENT_REFUSED, stockReleased: true. Dans la trace de l\'app, le DELETE de compensation.', trace: 'saga' },
+    { title: 'Tous les exemples enregistrés, contre la vraie app', stories: ['exemples'], doc: 'Pastry order saga', wf: 'orderIsConfirmed', kind: 'examples',
+      body: { implementations: { ordersApi: SAGA } },
+      flow: [MINION, A('App saga .NET', ':5080'), K('Stock · Payment · Delivery')],
+      what: 'L\'overlay ArazzoExamples enregistre des exemples nommés : des inputs et ce qu\'on attend en sortie. Microcks lance un run par exemple et le juge sur ces attentes. Un exemple peut décrire un échec attendu.',
+      expect: 'eclairs-paid : Matches. refused-card-is-never-confirmed : run en FAILURE, mais Matches, car l\'échec est attendu.' },
+    { title: 'Démarrer une saga buggée sur :5081', stories: ['bug'], kind: 'script', script: 'start-saga-buggy',
+      flow: [A('App saga .NET', ':5081 · --Saga:Compensate=false')],
+      what: 'Une 2ᵉ instance de la même app, lancée avec un interrupteur qui « oublie » la compensation : elle annule la commande mais garde la réservation.',
+      expect: 'Buggy saga up on :5081.' },
+    { title: 'Le contrat attrape le bug de compensation', stories: ['exemples', 'bug'], doc: 'Pastry order saga', wf: 'refusedPaymentIsCompensated', kind: 'examples',
+      body: { implementations: { ordersApi: SAGA_BUGGY } },
+      flow: [MINION, A('App saga buggée', ':5081'), K('Stock · Payment')],
+      what: 'On rejoue l\'exemple « carte refusée » contre l\'app buggée. Le workflow attend stockReleased: true et ne le voit jamais arriver.',
+      expect: 'eclairs-card-refused : run en FAILURE et Does not match. La 3ᵉ tentative voit CANCELLED et PAYMENT_REFUSED, mais stockReleased: false, et le run s\'arrête : « Output stockReleased: expected true but was absent ». Dans la trace : pas de DELETE.', trace: 'saga-buggy' },
+    { title: 'Le même contrat, contre le mock de l\'API Orders', stories: ['S5', 'S10'], doc: 'Pastry order saga', wf: 'orderIsConfirmed',
+      body: { inputs: PAID, validateSchema: true },
+      flow: [MINION, K('Pastry orders', 'mock de l\'app')],
+      what: 'Cette fois, rien de réel : Microcks mocke aussi l\'API de l\'app saga. C\'est ce que reçoit une équipe front qui développe avant que l\'app existe. Le workflow vérifie que ce mock suit le même parcours que la vraie app.',
+      expect: 'SUCCESS en 1 poll : le mock répond directement CONFIRMED.' },
+  ] },
+  { key: 'consumer', tab: 'Côté consommateur', title: 'Saga « commande Pastry », côté consommateur', path: 'cockpit/samples/pastry-order-saga · pastry-order-saga-calls.arazzo.yaml',
+    intro: `<div class="flow"><span class="who none">Le test</span><span class="arrow">→ <em>POST /orders + baggage</em> →</span><span class="who app">App saga .NET <small>:5080</small></span><span class="arrow">→ <em>HTTP</em> →</span><span class="who mock">Pastry stock</span><span class="who mock">Payment</span><span class="who mock">Pastry delivery</span></div>
+      <p>Ici, le minion ne joue rien : <b>c'est l'app qui joue le workflow</b>. Chaque étape du document <code>Pastry order saga calls</code> est un appel de l'app saga vers un mock. Le test ouvre une <b>session</b>, passe une commande à l'app avec l'en-tête <code>baggage: microcks-session=&lt;id&gt;</code>, puis demande le verdict à Microcks.</p>
+      <p>Microcks vérifie l'<b>ordre</b> des appels, les <b>données</b> passées d'une étape à l'autre (le <code>reservationId</code> rendu par Stock doit revenir dans le DELETE) et la <b>conformité</b> de chaque requête à son contrat. Un appel inattendu vers une API du document est signalé ; un appel vers une autre API est enregistré, sans étape. Pour tester la compensation, la session <b>injecte une panne</b> (S17) : le mock Payment répond avec son exemple <code>refused</code>, pour cette session seulement.</p>
+      <p>Aucune ligne ajoutée à l'app : en .NET 10, le baggage reçu suit la saga en arrière-plan jusqu'à ses appels sortants.</p>`,
+    scenarios: [
+    { title: 'L\'app suit le parcours', stories: ['S15', 'S16'], doc: 'Pastry order saga calls', wf: 'sagaReservesPaysThenDelivers', kind: 'session',
+      app: 'saga', session: { inputs: PAID }, order: PAID,
+      flow: [X('Le test'), A('App saga .NET', ':5080'), K('Stock · Payment · Delivery')],
+      what: 'Le test ouvre une session, passe une commande payée à l\'app avec le baggage, attend CONFIRMED, puis demande le verdict. Les mocks ont enregistré chaque appel de l\'app dans la session.',
+      expect: 'SUCCESS : reserve 201, pay 201, deliver 201, dans cet ordre, avec la pâtisserie, la quantité et la carte de la commande. Outputs res-1001, pay-3001, dlv-2001.' },
+    { title: 'Paiement en panne : la compensation est vérifiée', stories: ['S17', 'S15'], doc: 'Pastry order saga calls', wf: 'refusedPaymentReleasesTheReservation', kind: 'session',
+      app: 'saga', session: { inputs: PAID, failures: { pay: 'refused' } }, order: PAID,
+      flow: [X('Le test'), A('App saga .NET', ':5080'), K('Stock · Payment', 'pay en panne')],
+      what: 'Même commande, avec une carte valide. Mais la session fait échouer l\'étape pay : le mock Payment répond 402 avec son exemple refused. L\'app doit libérer la réservation qu\'elle vient d\'obtenir.',
+      expect: 'SUCCESS : reserve 201, pay 402 (panne injectée), release 204 sur /reservations/res-1001. Aucun appel à Delivery.' },
+    { title: 'L\'app buggée ne compense pas : attrapée', stories: ['S17', 'bug'], doc: 'Pastry order saga calls', wf: 'refusedPaymentReleasesTheReservation', kind: 'session',
+      app: 'saga-buggy', session: { inputs: PAID, failures: { pay: 'refused' } }, order: PAID,
+      flow: [X('Le test'), A('App saga buggée', ':5081'), K('Stock · Payment', 'pay en panne')],
+      what: 'La même session contre l\'app buggée sur :5081 (--Saga:Compensate=false), démarrée au besoin. Elle annule la commande, mais ne rappelle jamais Stock.',
+      expect: 'FAILURE : release FAILED, « step `release` missing ». reserve et pay restent PASSED.' },
+  ] },
+  { key: 'insurance', tab: 'Assurance', title: 'Assurance : l\'orchestrateur de souscription', path: 'contracts/underwriting.arazzo.yaml · orchestrator/ · tests/UnderwritingOrchestrator.WorkflowTests',
+    intro: `<div class="flow"><span class="who none">Le test</span><span class="arrow">→ <em>POST /underwriting-cases + baggage</em> →</span><span class="who app">Orchestrateur .NET <small>:5180</small></span><span class="arrow">→ <em>HTTP</em> →</span><span class="who mock">CRM</span><span class="who mock">Sirene</span><span class="who mock">BODACC</span><span class="who mock">Company financials</span><span class="who mock">Claims</span><span class="who mock">LLM gateway</span></div>
+      <p>Les vrais cas de la démo assurance de ce dépôt. L'<b>orchestrateur .NET</b> qui tourne sur <code>:5180</code> (celui de l'IHM conseiller <code>:5190</code>) ouvre un dossier Multirisque Pro : il interroge le CRM, puis Sirene, BODACC, les comptes et les sinistres en parallèle, puis fait analyser par un LLM. Toutes ces dépendances sont des <b>mocks Microcks</b> (l'analyse climat passe aussi par reShapr, hors du cadre).</p>
+      <p>Les deux côtés d'Arazzo sur la même application : côté <b>consommateur</b>, une session vérifie ses appels sortants (document <code>Commercial underwriting</code>) ; côté <b>fournisseur</b>, le minion joue le parcours du conseiller contre son API.</p>
+      <p><b>Ça prend du temps, pour de vrai</b> : les mocks ont la latence déclarée dans les contrats (les comptes répondent en 30 à 60 s). Un dossier atteint la validation des données en 1 à 1,5 min ; le parcours complet du conseiller dure 2 à 3 min. La page affiche la progression ; l'orchestrateur ne transmet pas d'en-tête <code>x-microcks-delay</code> reçu, donc on ne l'accélère pas d'ici.</p>
+      <p><b>Dossier partagé</b> : l'orchestrateur garde un seul dossier par SIREN (<code>case-&lt;siren&gt;</code>). Lancer un scénario ici remplace le dossier du même SIREN dans l'IHM conseiller, et inversement.</p>`,
+    scenarios: [
+    { title: 'L\'orchestrateur collecte les données dans l\'ordre', stories: ['S15', 'S16', 'S30'], doc: 'Commercial underwriting', wf: 'orchestratorCollectsCompanyData', kind: 'case-session',
+      siren: '100000002', until: 'DATA_REVIEW', session: { inputs: { siren: '100000002' } },
+      flow: [X('Le test'), A('Orchestrateur .NET', ':5180'), K('CRM · Sirene · BODACC · Financials · Claims')],
+      what: 'La page ouvre une session, ouvre le dossier de l\'Atelier Mécanique Durand auprès du vrai orchestrateur avec le baggage, attend que le dossier demande la validation du conseiller (DATA_REVIEW), demande le verdict, puis ferme la session. Rien n\'est ajouté à l\'orchestrateur : en .NET 10, le baggage suit le dossier jusqu\'à ses appels sortants.',
+      expect: 'SUCCESS en 1 à 1,5 min : checkAccount 200 d\'abord, puis companyIdentity, legalEvents, financials et openItems dans un ordre libre (dependsOn) ; openItems appelé avec le customerId C-1002 rendu par le CRM ; output customerId C-1002. Les appels au LLM gateway sont enregistrés sans étape : ce document ne lie pas cette API.' },
+    { title: 'Client inconnu (panne injectée) : seul le CRM est appelé', stories: ['S17', 'S15'], doc: 'Commercial underwriting', wf: 'customerUnknownStopsTheCase', kind: 'case-session',
+      siren: '100000001', until: 'DECISION', session: { inputs: { siren: '100000001' }, failures: { checkAccount: 'unknown-999999999' } },
+      flow: [X('Le test'), A('Orchestrateur .NET', ':5180'), K('CRM', 'checkAccount en panne')],
+      what: 'La Boulangerie Les Délices du Port est cliente, mais la session fait échouer checkAccount : pour cette session seulement, le mock du CRM répond avec son exemple unknown-999999999 (404). L\'orchestrateur doit arrêter le dossier tout de suite.',
+      expect: 'SUCCESS en une dizaine de secondes : checkAccount 404 (panne injectée), aucun autre appel. Le dossier passe à DECISION avec NOT_ELIGIBLE.' },
+    { title: 'Le parcours du conseiller, contre le vrai orchestrateur', stories: ['S7', 'S14', 'S20', 'retry'], doc: 'Commercial underwriting', wf: 'advisorValidatesThenDecides',
+      wait: { interval: 2000, max: 420 },
+      body: { example: 'siren-100000002', validateSchema: true, timeout: 30000,
+        implementations: { underwritingApi: 'http://localhost:5180', customerAccounts: MOCK('Customer accounts'), sirene: MOCK('Sirene'),
+          bodacc: MOCK('BODACC'), companyFinancials: MOCK('Company financials'), claimsAndContracts: MOCK('Claims and contracts') } },
+      flow: [MINION, A('Orchestrateur .NET', ':5180'), K('CRM · Sirene · BODACC · Financials · Claims · LLM')],
+      what: 'Côté fournisseur : le minion joue le conseiller. Il ouvre le dossier, le relit toutes les 2 s (retry) jusqu\'à DATA_REVIEW, valide les données, relit jusqu\'à DECISION, puis suit la suggestion. L\'exemple nommé siren-100000002 de l\'overlay donne l\'input et les outputs attendus. Microcks exige une URL pour chaque source du document : les 5 sources REST reçoivent leur mock, que ce workflow n\'appelle jamais.',
+      expect: 'SUCCESS et Matches the example en 2 à 3 min : openCase 202, une quarantaine de lectures jusqu\'à DATA_REVIEW, validateData 200, une quarantaine jusqu\'à DECISION, decide 200 ; outputs ACCEPT, 0 %, STANDARD, DECIDED, followsRecommendation: true.' },
+    { title: 'Bug planté : les sinistres demandés avec le SIREN', stories: ['S15', 'S16', 'bug'], doc: 'Commercial underwriting', wf: 'orchestratorCollectsCompanyData', kind: 'bug', script: 'bug-claims',
+      test: 'AnOrchestratorThatSendsTheSirenToClaimsIsCaught',
+      flow: [X('dotnet test'), A('Orchestrateur in-process', 'sabotage DelegatingHandler'), K('5 mocks REST')],
+      what: 'Un test xUnit lance l\'orchestrateur dans son process (WebApplicationFactory), avec un DelegatingHandler qui remplace le customerId par le SIREN vers l\'API des sinistres. Le mock répond 200 quand même : l\'orchestrateur ne voit rien. Le test ouvre sa session, joue le dossier jusqu\'à DATA_REVIEW, puis demande le verdict.',
+      expect: 'Test vert, car le verdict est FAILURE : openItems FAILED (200) — « `openItems` path `customerId` should come from `$steps.checkAccount.outputs.customerId` (C-1002), got 100000002 ».' },
+    { title: 'Bug planté : un « cache » remplace le BODACC', stories: ['S15', 'bug'], doc: 'Commercial underwriting', wf: 'orchestratorCollectsCompanyData', kind: 'bug', script: 'bug-bodacc',
+      test: 'AnOrchestratorThatSkipsBodaccIsCaught',
+      flow: [X('dotnet test'), A('Orchestrateur in-process', 'sabotage DelegatingHandler'), K('4 mocks REST')],
+      what: 'Le DelegatingHandler répond à la place du BODACC : l\'appel n\'arrive jamais à Microcks.',
+      expect: 'Test vert, car le verdict est FAILURE : legalEvents FAILED — « step `legalEvents` missing ».' },
+    { title: 'Bug planté : Sirene reçoit le SIRET', stories: ['S15', 'bug'], doc: 'Commercial underwriting', wf: 'orchestratorCollectsCompanyData', kind: 'bug', script: 'bug-siret',
+      test: 'AnOrchestratorThatSendsTheSiretToSireneIsCaught',
+      flow: [X('dotnet test'), A('Orchestrateur in-process', 'sabotage DelegatingHandler'), K('5 mocks REST')],
+      what: 'Le DelegatingHandler envoie le SIRET (SIREN + établissement) à Sirene au lieu du SIREN.',
+      expect: 'Test vert, car le verdict est FAILURE : « `companyIdentity` path `siren` should come from `$inputs.siren` (100000002), got 10000000200012 ».' },
+  ] },
+  { key: 'pastry', tab: 'Pastry', title: 'Scénarios Pastry', path: 'cockpit/samples/pastry-scenarios',
+    intro: `<div class="flow"><span class="who minion">Minion Arazzo</span><span class="arrow">→</span><span class="who mock">API Pastry - 2.0 <small>mock</small></span></div>
+      <p>Le sample historique de Microcks. Ici, <b>tout est mocké</b> : on vérifie que les exemples du contrat forment des scénarios qui tiennent debout.</p>`,
+    scenarios: [
+    { title: 'Relire une pâtisserie puis changer son prix', stories: ['S5'], doc: 'API Pastry scenarios', wf: 'readThenReprice',
+      body: { inputs: { pastry: 'Eclair Cafe', newPrice: 2.6 } }, flow: [MINION, K('API Pastry - 2.0')],
+      what: 'GET /pastry/{name}, puis PATCH avec le nom renvoyé par le premier appel et le nouveau prix pris dans les inputs : c\'est le passage de données entre étapes.',
+      expect: 'SUCCESS, outputs { before: 2.5, after: 2.6 }.' },
+    { title: 'Mocks incohérents : il manque un exemple', stories: ['S10', 'S6'], doc: 'API Pastry scenarios', wf: 'listThenReadFirst',
+      body: { inputs: {} }, flow: [MINION, K('API Pastry - 2.0')],
+      what: 'La liste renvoie « Baba Rhum » en premier, mais aucun exemple de GET /pastry/{name} ne couvre ce nom. Chaque mock est conforme pris seul ; ensemble, ils ne forment pas un scénario.',
+      expect: 'FAILURE sur readFirst, et Microcks indique l\'exemple à ajouter : GetPastryByName name=Baba Rhum.' },
+    { title: 'Rejouer tous les exemples enregistrés', stories: ['exemples'], doc: 'API Pastry scenarios', wf: 'readThenReprice', kind: 'examples',
+      flow: [MINION, K('API Pastry - 2.0')],
+      what: 'Trois exemples enregistrés dans l\'overlay. L\'un passe, l\'autre ne correspond pas aux mocks, le troisième est refusé avant même de partir, faute d\'input.',
+      expect: 'eclair-repriced : Matches. millefeuille-repriced : Does not match. eclair-without-price : refusé.' },
+    { title: 'Un exemple d\'échec attendu', stories: ['exemples'], doc: 'API Pastry scenarios', wf: 'listThenReadFirst',
+      body: { example: 'unknown-first-pastry' }, flow: [MINION, K('API Pastry - 2.0')],
+      what: 'Un exemple peut décrire un échec : ici, on attend que readFirst réponde 400 et que le run s\'arrête là. Deux verdicts distincts : celui du run Arazzo, et celui de l\'exemple.',
+      expect: 'Run en FAILURE, mais « Matches the example ».' },
+    { title: 'Changer de cible : « implémentation »', stories: ['S7'], doc: 'API Pastry scenarios', wf: 'readThenReprice',
+      body: { inputs: { pastry: 'Eclair Cafe', newPrice: 2.6 }, implementations: { pastryApi: 'http://localhost:8080/rest/API+Pastry+-+2.0/2.0.0' } },
+      flow: [MINION, X('URL donnée au lancement'), K('API Pastry - 2.0', 'ici')],
+      what: 'Pour montrer le mécanisme : on lance en cible IMPLEMENTATIONS, avec une URL de base par source. Faute de vrai service Pastry, on donne… l\'URL du mock. En vrai, ce serait l\'URL de ton service, avec un secret si besoin.',
+      expect: 'SUCCESS, cible IMPLEMENTATIONS : seule l\'URL de base change.' },
+  ] },
+  { key: 'tracking', tab: 'Retry &amp; end', title: 'Suivi de commande : retry et end', path: 'cockpit/samples/order-tracking',
+    intro: `<div class="flow"><span class="who minion">Minion Arazzo</span><span class="arrow">→</span><span class="who mock">Order status <small>mock stateful</small></span></div>
+      <p>Le mock a un <b>dispatcher SCRIPT avec un store</b> : la commande 42 répond preparing, preparing, puis ready. La 7 reste preparing, la 13 renvoie un statut hors du schéma.</p>`,
+    scenarios: [
+    { title: 'Retry jusqu\'à « ready » (commande 42)', stories: ['retry'], doc: 'Order tracking', wf: 'waitUntilReady',
+      body: { inputs: { orderId: '42' } }, flow: [MINION, K('Order status')],
+      what: 'pollStatus échoue tant que le statut n\'est pas ready. L\'action onFailure retry relance l\'étape après 1 s, jusqu\'à 5 fois. Chaque tentative a sa propre ligne dans le résultat.',
+      expect: 'SUCCESS : pollStatus ×3 (preparing, preparing, ready), puis readOrder ; outputs { status: ready, item: Eclair Cafe }.' },
+    { title: 'Retry épuisé (commande 7)', stories: ['retry'], doc: 'Order tracking', wf: 'waitUntilReady',
+      body: { inputs: { orderId: '7' } }, flow: [MINION, K('Order status')],
+      what: 'La commande 7 ne sera jamais prête : 1 appel plus 5 retries, puis le run échoue et l\'étape suivante n\'est pas jouée.',
+      expect: 'FAILURE après 6 tentatives (~5 s) ; readOrder NOT RUN.' },
+    { title: 'Fin anticipée avec end (commande 7)', stories: ['end'], doc: 'Order tracking', wf: 'readUnlessPreparing',
+      body: { inputs: { orderId: '7' } }, flow: [MINION, K('Order status')],
+      what: 'L\'action onSuccess end termine le workflow avec succès quand la commande est encore en préparation : inutile de la lire.',
+      expect: 'SUCCESS, arrêt après checkStatus ; readOrder NOT RUN ; outputs { status: preparing }.' },
+    { title: 'Réponse hors schéma (commande 13)', stories: ['S9'], doc: 'Order tracking', wf: 'readUnlessPreparing',
+      body: { inputs: { orderId: '13' }, validateSchema: true }, flow: [MINION, K('Order status')],
+      what: 'Avec validateSchema, chaque réponse est validée contre le schéma OpenAPI de l\'opération. Le mock renvoie « cancelled », absent de l\'enum.',
+      expect: 'FAILURE avec le JSON pointer fautif : /status n\'est pas dans l\'enum ["preparing", "ready"].' },
+    { title: 'Run refusé : input manquant', stories: ['S8'], doc: 'Order tracking', wf: 'waitUntilReady',
+      body: { inputs: {} }, flow: [X('Microcks refuse avant tout appel')],
+      what: 'Microcks lit les inputs requis du workflow et refuse le lancement : aucun run n\'est créé et aucun appel n\'est fait.',
+      expect: '400 « Missing input: orderId ».' },
+  ] },
+  { key: 'oidc', tab: 'OIDC', title: 'OIDC : client credentials', path: 'cockpit/samples/oidc',
+    intro: `<div class="flow"><span class="who minion">Minion Arazzo</span><span class="arrow">→ <em>POST /oauth2/token</em> →</span><span class="who mock">Pastry identity provider</span><span class="arrow">puis → <em>GET /me</em> + Bearer →</span><span class="who mock">Pastry admin</span></div>
+      <p>Deux mocks avec un dispatcher SCRIPT : le token endpoint vérifie le client et son secret dans le body form-urlencoded, l'API protégée vérifie le header Authorization.</p>`,
+    scenarios: [
+    { title: 'Obtenir un token puis appeler l\'API protégée', stories: ['OIDC', 'S9'], doc: 'OIDC client credentials', wf: 'callWithClientCredentials',
+      body: { inputs: {}, validateSchema: true }, flow: [MINION, K('Identity provider'), K('Pastry admin')],
+      what: 'getToken envoie client_id et client_secret, puis le token renvoyé est passé dans le header Authorization de l\'appel suivant.',
+      expect: 'getToken 200, puis readIdentity 200 ; outputs { clientId: pastry-shop }.' },
+    { title: 'Mauvais secret : 401 attendu', stories: ['OIDC'], doc: 'OIDC client credentials', wf: 'refuseWrongSecret',
+      body: { inputs: {}, validateSchema: true }, flow: [MINION, K('Identity provider')],
+      what: 'Un workflow négatif : le critère de succès est justement le 401 invalid_client.',
+      expect: 'SUCCESS : le token endpoint répond 401.' },
+    { title: 'Token forgé : 401 attendu', stories: ['OIDC'], doc: 'OIDC client credentials', wf: 'refuseForgedToken',
+      body: { inputs: {}, validateSchema: true }, flow: [MINION, K('Pastry admin')],
+      what: 'L\'API protégée doit refuser un token qu\'aucun fournisseur n\'a émis.',
+      expect: 'SUCCESS : /me répond 401 invalid_token.' },
+  ] },
+  { key: 'async', tab: 'Async · Arazzo 1.1', title: 'Async : Arazzo 1.1 + AsyncAPI', path: 'cockpit/samples/async-order-events',
+    intro: `<div class="flow"><span class="who minion">Minion Arazzo</span><span class="arrow">→ <em>POST /orders</em> →</span><span class="who app">Service</span><span class="arrow">⇢ attend l'événement →</span><span class="who none">Kafka · pastry-orders-confirmed</span></div>
+      <p><b>Lu et lié, pas encore joué (S28).</b> Arazzo 1.1 (mai 2026) accepte des sources AsyncAPI : une étape <code>action: receive</code> attend un message corrélé sur <code>$message.payload#/orderId</code>, avec un timeout. Microcks importe le document, relie la source AsyncAPI à l'API événementielle et montre l'étape (puce EVENT) ; il refuse encore de la jouer. Le minion Arazzo réutiliserait les consumers du minion async.</p>`,
+    scenarios: [
+    { title: 'Importer le document 1.1, puis tenter un run', stories: ['S28'], kind: 'script', script: 'try-async',
+      flow: [X('Import + liaison'), X('Run refusé')],
+      what: 'Le script importe les deux contrats, le document Arazzo 1.1 et son ArazzoMetadata, liste les sources liées, puis demande un run.',
+      expect: 'Les 4 imports en 201 ; orderEvents liée à « Pastry order events » (EVENT) ; workflow non jouable, run refusé : 400 « Async steps cannot be run yet: receiveConfirmation ».' },
+  ] },
+];
+
+const STORIES = [
+  ['S1', 'Importer un document Arazzo (upload, URL)', 'ok'], ['S2', 'Lier les sources aux API (ArazzoSources)', 'ok'],
+  ['S3', 'Parcourir les workflows', 'ok'], ['S4', 'Steps + vue Diagram', 'ok'],
+  ['S5', 'Run contre les mocks (squelette du minion)', 'ok'], ['S6', 'Comprendre pourquoi une étape échoue', 'ok'],
+  ['S7', 'Run contre les implémentations', 'ok'], ['S8', 'Refuser un run sans ses inputs', 'ok'],
+  ['S9', 'Valider les réponses contre le schéma OpenAPI', 'ok'], ['S10', 'Repérer les exemples incohérents', 'ok'],
+  ['S11', 'Historique des runs', 'ok'], ['S12', 'Workflows sur la page d\'une API', 'ok'],
+  ['S14', 'Boîte d\'import + liaison des sources (tag story/s18)', 'ok'], ['S14', 'Lancer un run par l\'API Microcks', 'ok'],
+  ['S19', 'Import via Importers + reliaison', 'ok'], ['S20', 'Rejouer les exemples nommés', 'ok'],
+  ['S21', 'Actions retry / end', 'ok'],
+  ['S27', 'Une Mock URL par workflow, jouée sur les mocks', 'ok'],
+  ['S28', 'Arazzo 1.1 : lire et lier les sources AsyncAPI', 'ok'],
+  ['S29', 'Live Traces : appels venant d\'un run Arazzo', 'ok'],
+  ['S30', 'dependsOn (Arazzo 1.1) relâche l\'ordre', 'ok'],
+  ['S15', 'Vérifier qu\'une app suit un workflow (sessions)', 'ok'],
+  ['S16', 'Mocks cohérents le long d\'une session', 'ok'],
+  ['S17', 'Faire échouer une étape, vérifier la compensation', 'ok'],
+  ['S13', 'Refresh de la page API', 'todo'],
+  ['—', 'Jouer les étapes async (send / receive)', 'todo'],
+];
+
+// ---------- navigation ----------
+const sections = [...document.querySelectorAll('section')];
+const navItems = document.getElementById('navItems');
+sections.forEach((s, i) => {
+  const b = document.createElement('button');
+  b.innerHTML = `<span class="n">${i + 1}</span>${s.dataset.title}`;
+  b.onclick = () => show(i);
+  navItems.appendChild(b);
+  if (s.querySelector('#scenarios')) {
+    GROUPS.forEach(g => {
+      const sub = document.createElement('button');
+      sub.className = 'sub';
+      sub.dataset.group = g.key;
+      sub.innerHTML = g.tab;
+      sub.onclick = () => { show(i); showGroup(g.key); };
+      navItems.appendChild(sub);
+    });
+  }
+});
+function show(i) {
+  sections.forEach((s, j) => s.classList.toggle('active', i === j));
+  [...navItems.querySelectorAll('button:not(.sub)')].forEach((b, j) => b.classList.toggle('active', i === j));
+  syncSubNav();
+  try { localStorage.setItem('arazzo-demo-section', i); } catch (e) {}
+  window.scrollTo(0, 0);
+}
+document.addEventListener('keydown', e => {
+  if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+  const cur = sections.findIndex(s => s.classList.contains('active'));
+  if (e.key === 'ArrowRight' && cur < sections.length - 1) show(cur + 1);
+  if (e.key === 'ArrowLeft' && cur > 0) show(cur - 1);
+});
+let start = 0;
+try { start = +(localStorage.getItem('arazzo-demo-section') || 0); } catch (e) {}
+show(Math.min(start, sections.length - 1));
+
+function toggleTheme() {
+  const root = document.documentElement;
+  const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.theme = dark ? 'light' : 'dark';
+}
+
+// ---------- stories table ----------
+const STATE = { ok: ['ok', 'mergée'], pr: ['run', 'PR ouverte'], todo: ['todo', 'à venir'] };
+STORIES.forEach(([k, what, st]) => {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td>${k}</td><td>${what}</td><td><span class="pill ${STATE[st][0]}">${STATE[st][1]}</span></td>`;
+  document.getElementById('stories').appendChild(tr);
+});
+
+// ---------- demo cockpit ----------
+let docs = {};
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const whoHtml = n => `<span class="who ${n.kind}">${esc(n.label)}${n.sub ? ` <small>${esc(n.sub)}</small>` : ''}</span>`;
+const flowHtml = nodes => `<div class="flow">${nodes.map(whoHtml).join('<span class="arrow">→</span>')}</div>`;
+
+// Who answered a URL: a Microcks mock, the saga app, or anything else.
+function whoIs(url) {
+  try {
+    const u = new URL(url);
+    const mock = u.pathname.match(/^\/rest\/([^/]+)\/([^/]+)/);
+    if (u.port === '8080' && mock) return K(decodeURIComponent(mock[1].replace(/\+/g, ' ')), 'mock');
+    if (u.port === '5080') return A('App saga', ':5080');
+    if (u.port === '5081') return A('App saga buggée', ':5081');
+    if (u.port === '5180') return A('Orchestrateur .NET', ':5180');
+    return A(u.host);
+  } catch (e) { return X('?'); }
+}
+
+async function refreshDocs() {
+  const status = document.getElementById('docsStatus');
+  try {
+    const r = await fetch('/api/workflows/documents');
+    if (!r.ok) throw new Error(r.status + ' ' + await r.text());
+    const list = await r.json();
+    docs = Object.fromEntries(list.map(d => [d.title, d]));
+    status.innerHTML = list.length
+      ? `<span class="pill ok">${list.length} documents Arazzo</span>`
+      : '<span class="pill todo">Aucun document : importe les samples</span>';
+    renderScenarios();
+  } catch (e) {
+    status.innerHTML = `<span class="err">Microcks injoignable : ${esc(e.message)}</span>`;
+  }
+}
+
+function renderScenarios() {
+  const root = document.getElementById('scenarios');
+  root.innerHTML = '';
+  const tabs = document.createElement('div');
+  tabs.className = 'tabs';
+  tabs.setAttribute('role', 'tablist');
+  GROUPS.forEach(g => {
+    const b = document.createElement('button');
+    b.className = 'tab';
+    b.dataset.group = g.key;
+    b.setAttribute('role', 'tab');
+    b.innerHTML = `${g.tab}<span class="count">${g.scenarios.length}</span>`;
+    b.onclick = () => showGroup(g.key);
+    tabs.appendChild(b);
+  });
+  root.appendChild(tabs);
+  GROUPS.forEach(g => {
+    const box = document.createElement('div');
+    box.className = 'group';
+    box.dataset.group = g.key;
+    box.innerHTML = `<div class="group-head"><h3>${esc(g.title)}</h3><span class="path">${esc(g.path)}</span>
+      ${g.key === 'saga' ? `<button class="btn link" onclick="script('saga-log', this)">Logs de l'app saga</button>` : ''}</div>
+      <div class="group-intro">${g.intro.replace(/<div class="flow">[\s\S]*?<\/div>\s*/, '')}</div>`;
+    if (GROUP_STORIES[g.key]) new FlowDiagram(box.querySelector('.group-intro'), GROUP_STORIES[g.key], { playLabel: 'Voir le principe', note: PRINCIPLE, width: GROUP_STORIES[g.key].width });
+    g.scenarios.forEach(sc => box.appendChild(scenarioRow(sc)));
+    root.appendChild(box);
+  });
+  showGroup(activeGroup);
+}
+
+function showGroup(key) {
+  if (!GROUPS.find(g => g.key === key)) key = GROUPS[0].key;
+  activeGroup = key;
+  try { localStorage.setItem('arazzo-demo-group', key); } catch (e) {}
+  document.querySelectorAll('#scenarios .group').forEach(b => { b.hidden = b.dataset.group !== key; });
+  document.querySelectorAll('#scenarios .tab').forEach(b => {
+    b.classList.toggle('active', b.dataset.group === key);
+    b.setAttribute('aria-selected', b.dataset.group === key);
+  });
+  syncSubNav();
+}
+
+function syncSubNav() {
+  const demoOpen = !!document.querySelector('section.active #scenarios');
+  navItems.querySelectorAll('button.sub').forEach(b => b.classList.toggle('active', demoOpen && b.dataset.group === activeGroup));
+}
+
+function scenarioRow(sc) {
+  const row = document.createElement('div');
+  row.className = 'scenario';
+  const doc = docs[sc.doc];
+  const detail = doc && sc.wf ? `${MICROCKS_UI}/workflows/${doc.id}/${sc.wf}` : null;
+  row.innerHTML = `<div class="top">
+    <div class="left">
+      <div class="title">${esc(sc.title)}</div>
+      <div class="meta">${(sc.stories || []).map(s => `<span class="pill story">${esc(s)}</span>`).join('')}
+        ${sc.wf ? ` <code>${esc(sc.wf)}</code>` : ''}</div>
+      <div class="label">Ce qui se passe</div><p class="what">${esc(sc.what)}</p>
+      <div class="label">Qui est appelé</div>${flowHtml(sc.flow || [])}
+      <div class="label">Attendu</div><div class="expect">${esc(sc.expect)}</div>
+      <div class="actions">
+        <button class="btn primary">▶ Lancer</button>
+        ${detail ? `<a class="btn link" href="${detail}" target="_blank" rel="noopener">Diagramme ↗</a>` : ''}
+        ${doc ? `<a class="btn link" href="${MICROCKS_UI}/workflows/${doc.id}${sc.wf ? `/${sc.wf}/runs` : ''}" target="_blank" rel="noopener">Historique ↗</a>` : ''}
+        ${sc.body || ['session', 'case-session', 'bug'].includes(sc.kind) ? `<button class="btn link" data-role="show">Requête</button>` : ''}
+      </div>
+      <pre hidden data-role="body">${esc(requestText(sc, doc))}</pre>
+    </div>
+    <div class="right result" data-role="result"><span class="placeholder">Pas encore lancé.</span></div>
+  </div>
+  <div class="run-anim" data-role="anim" hidden></div>`;
+  const out = row.querySelector('[data-role=result]');
+  const anim = row.querySelector('[data-role=anim]');
+  const btn = row.querySelector('.btn.primary');
+  btn.onclick = () => launch(sc, out, btn, anim);
+  const showBtn = row.querySelector('[data-role=show]');
+  if (showBtn) showBtn.onclick = () => { const p = row.querySelector('[data-role=body]'); p.hidden = !p.hidden; };
+  return row;
+}
+
+function requestText(sc, doc) {
+  if (sc.kind === 'case-session') {
+    return `POST /api/workflows/sessions\nContent-Type: application/json\n\n${JSON.stringify({ documentId: doc ? doc.id : '{documentId}', workflowId: sc.wf, ...sc.session }, null, 2)}`
+      + `\n\nPOST http://localhost:5180/underwriting-cases\nbaggage: microcks-session={sessionId}\n\n${JSON.stringify({ siren: sc.siren, product: 'MULTIRISQUE_PRO' }, null, 2)}`
+      + `\n\nGET http://localhost:5180/underwriting-cases/case-${sc.siren}   (toutes les 2 s, jusqu'à pendingAction == ${sc.until})`
+      + `\nPOST /api/workflows/sessions/{sessionId}/verification\nDELETE /api/workflows/sessions/{sessionId}`;
+  }
+  if (sc.kind === 'bug') {
+    return `POST /demo/${sc.script}   (script cockpit/scripts/insurance-bug.sh)\n\n`
+      + `cd tests/UnderwritingOrchestrator.WorkflowTests\nMICROCKS_URL=http://localhost:8080 dotnet test \\\n  --filter "FullyQualifiedName~${sc.test}"`;
+  }
+  if (sc.kind === 'session') {
+    const app = APPS[sc.app];
+    return `POST /api/workflows/sessions\nContent-Type: application/json\n\n${JSON.stringify({ documentId: doc ? doc.id : '{documentId}', workflowId: sc.wf, ...sc.session }, null, 2)}`
+      + `\n\nPOST ${app.url}/orders\nbaggage: microcks-session={sessionId}\n\n${JSON.stringify(sc.order, null, 2)}`
+      + `\n\nPOST /api/workflows/sessions/{sessionId}/verification\nDELETE /api/workflows/sessions/{sessionId}`;
+  }
+  if (!sc.body) return '';
+  const path = `/api/workflows/documents/${doc ? doc.id : '{documentId}'}/workflows/${sc.wf}/${sc.kind === 'examples' ? 'examples/runs' : 'runs'}`;
+  return `POST ${path}\nContent-Type: application/json\n\n${JSON.stringify(sc.body, null, 2)}`;
+}
+
+function animHost(anim, title) {
+  anim.hidden = false;
+  const box = document.createElement('div');
+  if (title) box.innerHTML = `<div class="label">${title}</div>`;
+  anim.appendChild(box);
+  return box;
+}
+
+async function launch(sc, out, btn, anim) {
+  btn.disabled = true;
+  anim.innerHTML = '';
+  anim.hidden = true;
+  out.innerHTML = '<span class="pill run">en cours…</span>';
+  try {
+    if (sc.kind === 'script') {
+      const r = await fetch('/demo/' + sc.script, { method: 'POST' });
+      out.innerHTML = `<div class="head"><span class="pill ${r.ok ? 'ok' : 'ko'}">${r.ok ? 'fait' : 'échec'}</span></div><pre class="log">${esc(await r.text())}</pre>`;
+      return;
+    }
+    if (sc.kind === 'session') return await launchSession(sc, out, anim);
+    if (sc.kind === 'case-session') return await launchCaseSession(sc, out, anim);
+    if (sc.kind === 'bug') return await launchBug(sc, out, anim);
+    const doc = docs[sc.doc];
+    if (!doc) throw new Error(`Document « ${sc.doc} » absent : importe d'abord les samples.`);
+    const base = `/api/workflows/documents/${doc.id}/workflows/${sc.wf}`;
+    const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    if (sc.kind === 'examples') {
+      const r = await post(base + '/examples/runs', sc.body);
+      if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+      const items = await r.json();
+      out.innerHTML = items.map((it, i) => `<div class="example-line" data-ex="${i}"><b>${esc(it.example)}</b>${it.refusal
+        ? `<span class="pill ko">refusé</span> <span class="err">${esc(it.refusal)}</span>` : '<span class="pill run">en cours…</span>'}</div>`).join('');
+      await Promise.all(items.map(async (it, i) => {
+        if (!it.runId) return;
+        const run = await follow(it.runId, null, sc.wait);
+        const lines = await fetchTrace(sc, run);
+        const line = out.querySelector(`[data-ex="${i}"]`);
+        line.innerHTML = `<b>${esc(it.example)}</b>` + renderRun(run, true) + traceHtml(lines, run);
+        return new FlowDiagram(animHost(anim, `Exemple ${esc(it.example)}`), runStory(run, lines), RUN_DIAGRAM);
+      })).then(async diagrams => { for (const d of diagrams.filter(Boolean)) await d.play(); });
+      return;
+    }
+    const r = await post(base + '/runs', sc.body);
+    if (!r.ok) {
+      out.innerHTML = `<div class="head"><span class="pill ko">${r.status} · refusé</span></div><div class="alert">${esc(await r.text())}</div>
+        <div class="alert info">Aucun run créé, aucun appel HTTP fait.</div>`;
+      return;
+    }
+    const started = await r.json();
+    const t0 = Date.now();
+    const run = await follow(started.id, partial => {
+      out.innerHTML = `<p class="placeholder">${Math.round((Date.now() - t0) / 1000)} s · le minion joue le workflow…</p>` + renderRun(partial);
+    }, sc.wait);
+    const lines = await fetchTrace(sc, run);
+    out.innerHTML = renderRun(run) + traceHtml(lines, run);
+    new FlowDiagram(animHost(anim, 'Le run, rejoué pas à pas'), runStory(run, lines), RUN_DIAGRAM).play();
+  } catch (e) {
+    out.innerHTML = `<div class="alert">${esc(e.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// Polls a run until it is over: every 500 ms for 60 s by default, or as the scenario says (long insurance runs).
+async function follow(runId, onProgress, wait = {}) {
+  const interval = wait.interval || 500, max = wait.max || 60;
+  for (let i = 0; i < max * 1000 / interval; i++) {
+    const run = await (await fetch('/api/workflows/runs/' + runId)).json();
+    if (run.status !== 'IN_PROGRESS') return run;
+    if (onProgress) onProgress(run);
+    await new Promise(res => setTimeout(res, interval));
+  }
+  throw new Error(`Run toujours en cours après ${max} s`);
+}
+
+// Consecutive attempts of a same step (retry) as groups, in the order of the run.
+function stepGroups(steps) {
+  const groups = [];
+  (steps || []).slice().sort((a, b) => a.index - b.index).forEach(s => {
+    const last = groups[groups.length - 1];
+    if (last && last[0].stepId === s.stepId) last.push(s); else groups.push([s]);
+  });
+  return groups;
+}
+
+// Why a step failed when the run gives no message: the criteria that did not hold, with the values they read.
+function failedCriteria(s) {
+  return (s.criteria || []).filter(c => !c.held).map(c => {
+    const values = (c.values || []).map(v => `${v.expression} = ${JSON.stringify(v.value)}`).join(', ');
+    return `✗ ${c.condition}${values ? ` (${values})` : ''}`;
+  });
+}
+
+function renderRun(run, compact) {
+  const cls = run.status === 'SUCCESS' ? 'ok' : run.status === 'FAILURE' ? 'ko' : 'run';
+  const ex = run.example && run.example.verdict
+    ? `<span class="pill ${run.example.verdict === 'MATCHES' ? 'ok' : 'ko'}">${run.example.verdict === 'MATCHES' ? 'Matches the example' : 'Does not match the example'}</span>` : '';
+  const target = run.target === 'IMPLEMENTATIONS' ? '<span class="pill muted">cible : implémentations</span>' : run.target ? '<span class="pill muted">cible : mocks</span>' : '';
+  let html = `<div class="head"><span class="pill ${cls}">${esc(run.status === 'IN_PROGRESS' ? 'en cours' : run.status)}</span>${ex}${target}
+    ${run.elapsedTime ? `<span class="pill muted">${(run.elapsedTime / 1000).toFixed(1)} s</span>` : ''}
+    <a class="btn link" href="${MICROCKS_UI}/workflows/runs/${run.id}" target="_blank" rel="noopener">run #${esc(run.number)} dans Microcks ↗</a></div>`;
+  if (run.example && run.example.unmetExpectations && run.example.unmetExpectations.length)
+    html += `<div class="alert">${run.example.unmetExpectations.map(esc).join('<br>')}</div>`;
+  if (compact) return html;
+  if (run.steps && run.steps.length) {
+    const row = s => {
+      const who = s.requestUrl ? whoHtml(whoIs(s.requestUrl)) : '';
+      const call = s.requestUrl ? `<span class="url">${esc(s.operation ? s.operation.method : '')} ${esc(s.requestUrl)}</span>` : '';
+      const why = s.message ? [s.message] : s.status === 'FAILED' ? failedCriteria(s) : [];
+      return `<tr><td class="idx">${esc(s.index)}</td><td class="step">${esc(s.stepId)}<br><span class="st ${esc(s.status)}">${esc(s.status === 'NOT_RUN' ? 'NOT RUN' : s.status)}</span>${s.statusCode ? ` · ${esc(s.statusCode)}` : ''}</td>
+        <td>${who}${call}${why.map(w => `<span class="msg">${esc(w)}</span>`).join('')}</td></tr>`;
+    };
+    // A long retry shows its first attempt, how many attempts it skips, and its last one.
+    html += '<table class="calls">' + stepGroups(run.steps).map(g => g.length <= 4 ? g.map(row).join('')
+      : row(g[0]) + `<tr><td class="idx">…</td><td class="step" colspan="2"><span class="placeholder">${esc(g[0].stepId)} : ${g.length - 2} tentatives de plus (retry), statuts ${esc([...new Set(g.slice(1, -1).map(s => s.status))].join(', '))}</span></td></tr>` + row(g[g.length - 1])).join('') + '</table>';
+  }
+  if (run.message) html += `<div class="alert">${esc(run.message)}</div>`;
+  if (run.missingExample) {
+    const m = run.missingExample;
+    const params = (m.parameters || []).map(p => `${p.name}=${p.value}`).join(' ');
+    html += `<div class="alert">Exemple manquant dans les mocks : <b>${esc(m.operationId)}</b> ${esc(params)} (étape ${esc(m.stepId)}, ${esc(m.operationName)})</div>`;
+  }
+  if (run.outputs && Object.keys(run.outputs).length) html += `<div class="outputs">outputs ${esc(JSON.stringify(run.outputs))}</div>`;
+  return html;
+}
+
+// Consumer side: open a session, let the saga app play the workflow against the mocks, then ask for the verdict.
+async function launchSession(sc, out, anim) {
+  const doc = docs[sc.doc];
+  if (!doc) throw new Error(`Document « ${sc.doc} » absent : importe d'abord les samples.`);
+  const app = APPS[sc.app], json = { 'Content-Type': 'application/json' };
+  const progress = text => { out.innerHTML = `<div class="head"><span class="pill run">en cours…</span></div><span class="placeholder">${text}</span>`; };
+  progress(`Démarrage de ${esc(app.label)} si besoin…`);
+  const started = await fetch('/demo/' + app.start, { method: 'POST' });
+  if (!started.ok) throw new Error(`${app.label} ne démarre pas : ${await started.text()}`);
+  progress('Ouverture de la session…');
+  const opened = await fetch('/api/workflows/sessions', { method: 'POST', headers: json,
+    body: JSON.stringify({ documentId: doc.id, workflowId: sc.wf, ...sc.session }) });
+  if (!opened.ok) {
+    out.innerHTML = `<div class="head"><span class="pill ko">${opened.status} · session refusée</span></div><div class="alert">${esc(await opened.text())}</div>`;
+    return;
+  }
+  const session = await opened.json();
+  let order, verdict;
+  try {
+    progress(`Session <code>${esc(session.id)}</code> ouverte. Commande passée à ${esc(app.label)}…`);
+    const placed = await fetch(app.base + '/orders', { method: 'POST', headers: { ...json, baggage: `microcks-session=${session.id}` },
+      body: JSON.stringify(sc.order) });
+    if (!placed.ok) throw new Error(`${app.label} : ${placed.status} ${await placed.text()}`);
+    order = await placed.json();
+    for (let i = 0; i < 40 && order.status === 'PENDING'; i++) {
+      progress(`${esc(order.id)} : PENDING, la saga tourne…`);
+      await new Promise(r => setTimeout(r, 500));
+      order = await (await fetch(`${app.base}/orders/${order.id}`)).json();
+    }
+    progress(`${esc(order.id)} : ${esc(order.status)}. Vérification de la session…`);
+    const checked = await fetch(`/api/workflows/sessions/${session.id}/verification`, { method: 'POST' });
+    if (!checked.ok) throw new Error(`Vérification refusée : ${checked.status} ${await checked.text()}`);
+    verdict = await checked.json();
+  } finally {
+    // Verify before closing: a closed session records and injects nothing any more.
+    await fetch(`/api/workflows/sessions/${session.id}`, { method: 'DELETE' }).catch(() => {});
+  }
+  out.innerHTML = renderVerdict(verdict, order && { id: order.id, status: order.status }, sc);
+  const story = sessionStory(verdict, sc, {
+    app: { label: app.label, sub: app.sub },
+    start: { label: 'POST /orders', caption: `Le test passe une commande à <b>${esc(app.label)}</b>, avec <code>baggage: microcks-session=…</code>.`,
+      reply: `202 ${order ? order.id : ''}`, replyCaption: 'L\'app répond tout de suite : la saga part en arrière-plan, et le baggage la suit.' },
+    wait: order && { label: `GET /orders/${order.id}`, caption: 'Le test attend la fin de la saga.', reply: order.status,
+      replyCaption: `La commande est <b>${esc(order.status)}</b>${order.stockReleased === false ? ', mais <code>stockReleased: false</code>' : ''}.` },
+  });
+  new FlowDiagram(animHost(anim, 'La session, rejouée pas à pas depuis le verdict'), story, sessionDiagram(story)).play();
+}
+
+// Insurance, consumer side: open a session, open a case on the real orchestrator with the baggage, wait for the
+// advisor's checkpoint, verify, close.
+const CASE_STEPS = ['checkAccount', 'companyIdentity', 'legalEvents', 'financials', 'openItems', 'dataQuality'];
+async function launchCaseSession(sc, out, anim) {
+  const doc = docs[sc.doc];
+  if (!doc) throw new Error(`Document « ${sc.doc} » absent : importe d'abord les samples (bouton « Importer tous les samples »).`);
+  const json = { 'Content-Type': 'application/json' }, caseId = `case-${sc.siren}`, t0 = Date.now();
+  const secs = () => Math.round((Date.now() - t0) / 1000);
+  const progress = text => { out.innerHTML = `<div class="head"><span class="pill run">en cours… ${secs()} s</span></div><span class="placeholder">${text}</span>`; };
+  progress('Ouverture de la session…');
+  const opened = await fetch('/api/workflows/sessions', { method: 'POST', headers: json,
+    body: JSON.stringify({ documentId: doc.id, workflowId: sc.wf, ...sc.session }) });
+  if (!opened.ok) {
+    out.innerHTML = `<div class="head"><span class="pill ko">${opened.status} · session refusée</span></div><div class="alert">${esc(await opened.text())}</div>`;
+    return;
+  }
+  const session = await opened.json();
+  let file, verdict;
+  try {
+    progress(`Session <code>${esc(session.id)}</code> ouverte. Dossier ${esc(caseId)} ouvert auprès de l'orchestrateur…`);
+    const posted = await fetch('/orchestrator/underwriting-cases', { method: 'POST', headers: { ...json, baggage: `microcks-session=${session.id}` },
+      body: JSON.stringify({ siren: sc.siren, product: 'MULTIRISQUE_PRO' }) });
+    if (posted.status === 502) throw new Error('Orchestrateur assurance injoignable sur :5180 : lance scripts/start-demo.sh.');
+    if (!posted.ok) throw new Error(`Orchestrateur : ${posted.status} ${await posted.text()}`);
+    // Until the advisor is expected; the latency of the mocks makes it last up to 1.5 min.
+    for (let i = 0; i < 120; i++) {
+      await new Promise(r => setTimeout(r, 2000));
+      file = await (await fetch(`/orchestrator/underwriting-cases/${caseId}`)).json();
+      if (file.pendingAction) break;
+      const steps = CASE_STEPS.filter(k => file.steps && file.steps[k]).map(k => `${k} <b>${esc(file.steps[k].status)}</b>`).join(' · ');
+      progress(`${esc(caseId)} · ${esc(file.status)} · attend pendingAction == ${esc(sc.until)}<br>${steps}`);
+    }
+    progress(`${esc(caseId)} : pendingAction ${esc(file && file.pendingAction)}. Vérification de la session…`);
+    const checked = await fetch(`/api/workflows/sessions/${session.id}/verification`, { method: 'POST' });
+    if (!checked.ok) throw new Error(`Vérification refusée : ${checked.status} ${await checked.text()}`);
+    verdict = await checked.json();
+  } finally {
+    // Verify before closing: a closed session records and injects nothing any more.
+    await fetch(`/api/workflows/sessions/${session.id}`, { method: 'DELETE' }).catch(() => {});
+  }
+  const decision = file && file.recommendation && file.recommendation.decision;
+  const state = file ? `${file.pendingAction || file.status}${decision ? ' · ' + decision : ''}` : '';
+  out.innerHTML = renderVerdict(verdict, file && { id: caseId, status: state }, sc)
+    + `<p class="placeholder">${secs()} s, de l'ouverture de la session au verdict. Le dossier reste dans l'orchestrateur, visible dans l'IHM conseiller.</p>`;
+  const story = sessionStory(verdict, sc, {
+    app: { label: 'Orchestrateur .NET', sub: ':5180' },
+    start: { label: 'POST /underwriting-cases', caption: `Le test ouvre le dossier <code>${esc(caseId)}</code> auprès de l'<b>orchestrateur</b>, avec <code>baggage: microcks-session=…</code>.`,
+      reply: `202 ${caseId}`, replyCaption: 'L\'orchestrateur répond tout de suite : le dossier part en arrière-plan, et le baggage le suit.' },
+    wait: file && { label: `GET /underwriting-cases/${caseId}`, caption: 'Le test relit le dossier toutes les 2 s.', reply: state,
+      replyCaption: `Le dossier attend le conseiller : <b>${esc(state)}</b>.` },
+  });
+  new FlowDiagram(animHost(anim, 'La session, rejouée pas à pas depuis le verdict'), story, sessionDiagram(story)).play();
+}
+
+// Insurance, planted bugs: a whitelisted script runs one xUnit test against this Microcks; its verdict is then read
+// back from Microcks by the number the test printed.
+async function launchBug(sc, out, anim) {
+  out.innerHTML = '<div class="head"><span class="pill run">en cours…</span></div><span class="placeholder">dotnet test : l\'orchestrateur démarre dans le process du test, joue un dossier dans une session, puis le test demande le verdict à Microcks (quelques secondes, plus si le projet doit être compilé).</span>';
+  const r = await fetch('/demo/' + sc.script, { method: 'POST' });
+  const text = await r.text();
+  const raw = `<details style="margin-top:8px"><summary class="placeholder">Sortie de dotnet test</summary><pre class="log">${esc(text)}</pre></details>`;
+  const number = (text.match(/(?:Verification|Run) #(\d+)/) || [])[1];
+  const doc = docs[sc.doc];
+  let verdict;
+  if (number && doc) {
+    const runs = await (await fetch(`/api/workflows/documents/${doc.id}/runs?size=20`)).json();
+    const found = (Array.isArray(runs) ? runs : runs.content || []).find(x => String(x.number) === number);
+    if (found) verdict = await (await fetch('/api/workflows/runs/' + found.id)).json();
+  }
+  const head = `<div class="head"><span class="pill ${r.ok ? 'ok' : 'ko'}">test ${r.ok ? 'vert : bug attrapé' : 'rouge'}</span><span class="pill muted">${esc(sc.test)}</span></div>`;
+  if (!verdict) { out.innerHTML = head + `<pre class="log">${esc(text)}</pre>`; return; }
+  out.innerHTML = head + renderVerdict(verdict, null, { session: {} }) + raw;
+  const story = sessionStory(verdict, { session: {} }, {
+    test: { label: 'Le test xUnit', sub: 'dotnet test · sabotage' },
+    app: { label: 'Orchestrateur in-process', sub: 'WebApplicationFactory' },
+    start: { label: 'POST /underwriting-cases', caption: 'Le test ouvre un dossier auprès de l\'orchestrateur, qui tourne <b>dans son process</b> avec un DelegatingHandler saboteur.',
+      reply: '202', replyCaption: 'Le dossier part en arrière-plan ; le test propage la session sur chaque appel sortant.' },
+  });
+  new FlowDiagram(animHost(anim, 'La session du test, rejouée pas à pas depuis le verdict'), story, sessionDiagram(story)).play();
+}
+
+const sessionCalls = v => ((v.session && v.session.calls) || []).slice().sort((a, b) => a.index - b.index);
+
+// subject: what the application worked on (an order, a case), with its state when the verdict was asked; or null.
+function renderVerdict(v, subject, sc) {
+  const failures = (sc.session && sc.session.failures) || {}, calls = sessionCalls(v);
+  let html = `<div class="head"><span class="pill ${v.status === 'SUCCESS' ? 'ok' : 'ko'}">${esc(v.status)}</span><span class="pill muted">vérification de session</span>
+    ${subject ? `<span class="pill muted">${esc(subject.id)} · ${esc(subject.status)}</span>` : ''}
+    <a class="btn link" href="${MICROCKS_UI}/workflows/runs/${v.id}" target="_blank" rel="noopener">vérification #${esc(v.number)} dans Microcks ↗</a></div>`;
+  html += '<table class="calls">' + (v.steps || []).slice().sort((a, b) => a.index - b.index).map(s => {
+    const call = calls.find(c => c.stepId === s.stepId);
+    const injected = failures[s.stepId] ? ` <span class="pill todo">panne injectée : ${esc(failures[s.stepId])}</span>` : '';
+    return `<tr><td class="idx">${esc(s.index)}</td><td class="step">${esc(s.stepId)}<br><span class="st ${esc(s.status)}">${esc(s.status)}</span>${s.statusCode ? ` · ${esc(s.statusCode)}` : ''}</td>
+      <td>${call ? `${whoHtml(K(call.apiName, 'mock'))}${injected}<span class="url">${esc(call.method)} ${esc(call.path)} · appel #${esc(call.index)}</span>` : `<span class="placeholder">aucun appel reçu</span>${injected}`}
+      ${s.message ? `<span class="msg">${esc(s.message)}</span>` : ''}</td></tr>`;
+  }).join('') + '</table>';
+  if (v.message) html += `<div class="alert">${esc(v.message)}</div>`;
+  html += `<div class="trace"><div class="label">Appels reçus dans la session, dans leur ordre d'arrivée</div>${calls.length ? `<ul>${calls.map(c =>
+    `<li>#${esc(c.index)} ${whoHtml(K(c.apiName, 'mock'))} ${esc(c.method)} ${esc(c.path)} → ${c.failure ? `<span class="err">inattendu : ${esc(c.failure)}</span>`
+      : c.stepId ? `<b>${esc(c.stepId)}</b>` : 'sans étape'}</li>`).join('')}</ul>`
+    : '<p class="placeholder">Aucun appel reçu : la session n\'est pas arrivée jusqu\'aux mocks.</p>'}</div>`;
+  if (v.outputs && Object.keys(v.outputs).length) html += `<div class="outputs">outputs ${esc(JSON.stringify(v.outputs))}</div>`;
+  return html;
+}
+
+// What the saga app itself called for the order of this run, read from its log.
+const RUN_DIAGRAM = { width: 1100, nodeWidth: 220, playLabel: 'Rejouer' };
+const orderOf = run => { const p = (run.steps || []).find(s => s.stepId === 'placeOrder'); return p && p.outputs && p.outputs.orderId; };
+
+async function fetchTrace(sc, run) {
+  const order = orderOf(run);
+  if (!sc.trace || !order) return [];
+  return (await fetch(`/demo-log/${sc.trace}?order=${encodeURIComponent(order)}`)).json();
+}
+
+function traceHtml(lines, run) {
+  const order = orderOf(run);
+  if (!lines.length) return '';
+  return `<div class="trace"><div class="label">Ce que l'app saga a appelé pour ${esc(order)} (ses logs)</div><ul>${lines.map(l => {
+    const m = l.text.match(/^(GET|POST|PUT|PATCH|DELETE) (\S+) -> (\d+)$/);
+    if (m) return `<li>${whoHtml(whoIs(m[2]))} ${esc(m[1])} ${esc(m[2])} → <b>${esc(m[3])}</b></li>`;
+    return `<li class="${esc(l.level)}">${esc(l.text)}</li>`;
+  }).join('')}</ul></div>`;
+}
+
+async function script(name, btn) {
+  const out = document.getElementById('scriptOut');
+  btn.disabled = true;
+  out.hidden = false;
+  out.textContent = `${name}…`;
+  try {
+    const r = await fetch('/demo/' + name, { method: 'POST' });
+    out.textContent = await r.text();
+    if (name === 'seed' || name === 'reset') await refreshDocs();
+  } catch (e) {
+    out.textContent = e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ---------- questions & answers ----------
+async function loadQa() {
+  let qa;
+  try {
+    const r = await fetch('qa.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    qa = await r.json();
+  } catch (e) {
+    document.getElementById('qaList').innerHTML = '<p class="placeholder">Les questions ne sont pas encore prêtes.</p>';
+    return;
+  }
+  const themes = [...new Set(qa.map(q => q.theme))];
+  document.getElementById('qaList').innerHTML = themes.map(t => `<h3 class="qa-theme">${esc(t)}</h3>` + qa.filter(q => q.theme === t).map(q => `
+    <div class="qa">
+      <p class="q">${esc(q.question)}${q.level ? ` <span class="pill ${q.level === 'fort' ? 'ko' : q.level === 'moyen' ? 'todo' : 'ok'}">risque ${esc(q.level)}</span>` : ''}</p>
+      <p class="a">${esc(q.answer)}</p>
+      ${(q.refs || []).length ? `<div class="refs">${q.refs.map(r => `<code>${esc(r)}</code>`).join('')}</div>` : ''}
+    </div>`).join('')).join('');
+}
+loadQa();
+
+// ---------- animated flow diagrams ----------
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let speed = 1;
+const sleep = ms => new Promise(r => setTimeout(r, REDUCED ? 0 : ms / speed));
+function svgEl(tag, attrs, parent) {
+  const e = document.createElementNS(SVG_NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const bezier = (p0, c, p2, t) => [0, 1].map(k => (1 - t) * (1 - t) * p0[k] + 2 * (1 - t) * t * c[k] + t * t * p2[k]);
+const short = (s, n = 34) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+
+// A diagram of nodes laid out in columns; play() sends packets between them, one hop at a time, with a caption.
+class FlowDiagram {
+  constructor(host, story, opts = {}) {
+    this.story = story;
+    this.nodes = {};
+    this.edges = {};
+    // Layout: the Microcks instance in a frame (row 0: webapp and minion, row 1: mocks and storage),
+    // what lives outside of it in a column on its left or its right.
+    const nodes = story.nodes;
+    const NW = opts.nodeWidth || 200, NH = 52, W = opts.width || 900, PAD = 20, LABEL = 34, ROWGAP = 70, SIDE = NW + 70;
+    const inside = nodes.filter(n => n.zone === 'microcks'), left = nodes.filter(n => n.zone === 'left'), right = nodes.filter(n => n.zone === 'right');
+    const rows = [0, 1].map(r => inside.filter(n => (n.row || 0) === r)).filter(r => r.length);
+    const boxH = LABEL + PAD + rows.length * NH + (rows.length - 1) * ROWGAP + PAD;
+    const sideH = Math.max(left.length, right.length) * (NH + 26) + 26;
+    const curveRoom = (left.length || right.length) && rows.length > 1 ? 44 : 0;
+    const H = Math.max(boxH, sideH) + 24 + curveRoom;
+    const boxX = 12 + (left.length ? SIDE : 0), boxW = W - 24 - (left.length ? SIDE : 0) - (right.length ? SIDE : 0), boxY = (H - curveRoom - boxH) / 2;
+    this.boxBottom = boxY + boxH;
+    this.wrap = document.createElement('div');
+    this.wrap.className = 'fd';
+    if (opts.note) this.wrap.innerHTML = `<div class="fd-note">${opts.note}</div>`;
+    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'fd-svg', role: 'img', 'aria-label': story.title || 'Schéma animé' }, this.wrap);
+    const frame = svgEl('g', { class: 'fd-frame' }, svg);
+    svgEl('rect', { x: boxX, y: boxY, width: boxW, height: boxH, rx: 12 }, frame);
+    svgEl('image', { href: 'microcks.png', x: boxX + 14, y: boxY + 8, width: 26, height: 23 }, frame);
+    svgEl('text', { x: boxX + 48, y: boxY + 26, class: 'fd-frame-label' }, frame).textContent = 'Microcks';
+    svgEl('text', { x: boxX + 124, y: boxY + 26, class: 'fd-frame-sub' }, frame).textContent = 'l\'instance · localhost:8080';
+    this.edgesG = svgEl('g', {}, svg);
+    this.nodesG = svgEl('g', {}, svg);
+    this.packG = svgEl('g', {}, svg);
+    const place = (n, x, y, w = NW) => {
+      const node = { ...n, x, y, w, h: NH };
+      node.g = svgEl('g', { class: `fd-node ${n.kind}` }, this.nodesG);
+      svgEl('rect', { x: x - w / 2, y: y - NH / 2, width: w, height: NH, rx: 7 }, node.g);
+      svgEl('text', { x, y: n.sub ? y - 3 : y + 5, 'text-anchor': 'middle', class: 'fd-label' }, node.g).textContent = short(n.label, Math.min(26, Math.floor(w / 7.4)));
+      if (n.sub) svgEl('text', { x, y: y + 15, 'text-anchor': 'middle', class: 'fd-sub' }, node.g).textContent = short(n.sub, Math.min(32, Math.floor(w / 6.2)));
+      this.nodes[n.id] = node;
+    };
+    rows.forEach((row, r) => {
+      const y = boxY + LABEL + PAD + NH / 2 + r * (NH + ROWGAP);
+      const inner = boxW - 2 * PAD, slot = inner / row.length;
+      row.forEach((n, i) => place(n, boxX + PAD + slot * (i + 0.5), y, Math.min(NW, slot - 24)));
+    });
+    const column = (list, x) => list.forEach((n, i) => place(n, x, H / 2 + (i - (list.length - 1) / 2) * (NH + 26)));
+    column(left, 12 + NW / 2);
+    column(right, W - 12 - NW / 2);
+    story.events.forEach(ev => { if (ev.from) this.edge(ev.from, ev.to); });
+    this.caption = document.createElement('div');
+    this.caption.className = 'fd-caption';
+    this.caption.innerHTML = `<span class="fd-n"></span><span class="fd-t">${esc(story.idle || 'Clique sur ▶ pour voir ce qui se passe.')}</span>`;
+    this.wrap.appendChild(this.caption);
+    const bar = document.createElement('div');
+    bar.className = 'fd-bar';
+    bar.innerHTML = `<button class="btn" data-a="play">▶ ${esc(opts.playLabel || 'Animer')}</button><span class="spacer"></span>
+      <button class="btn link" data-a="speed">vitesse ×${speed}</button>`;
+    bar.querySelector('[data-a=play]').onclick = () => this.play();
+    bar.querySelector('[data-a=speed]').onclick = e => { speed = speed === 1 ? 2 : speed === 2 ? 0.5 : 1; e.target.textContent = `vitesse ×${speed}`; };
+    this.wrap.appendChild(bar);
+    host.appendChild(this.wrap);
+  }
+
+  // From a to b: a straight segment between the borders of the nodes, or, from outside of Microcks to one of its
+  // mocks, a curve that passes under the mocks row instead of crossing the other mocks.
+  geometry(a, b) {
+    const A = this.nodes[a], B = this.nodes[b];
+    const curved = (A.zone !== 'microcks') !== (B.zone !== 'microcks') && (A.row === 1 || B.row === 1);
+    if (curved) {
+      const p0 = [A.x, A.y + A.h / 2], p2 = [B.x, B.y + B.h / 2];
+      return { p0, c: [(p0[0] + p2[0]) / 2, this.boxBottom + 58], p2, curved };
+    }
+    const len = Math.hypot(B.x - A.x, B.y - A.y) || 1, dx = (B.x - A.x) / len, dy = (B.y - A.y) / len;
+    const p0 = this.border(A, dx, dy), p2 = this.border(B, -dx, -dy);
+    return { p0, c: [(p0[0] + p2[0]) / 2, (p0[1] + p2[1]) / 2], p2, curved };
+  }
+
+  edge(a, b) {
+    const key = [a, b].sort().join('|');
+    if (this.edges[key]) return this.edges[key];
+    if (!this.nodes[a] || !this.nodes[b]) return null;
+    const { p0, c, p2 } = this.geometry(a, b);
+    const line = svgEl('path', { d: `M${p0} Q${c} ${p2}`, class: 'fd-edge', fill: 'none' }, this.edgesG);
+    const m = bezier(p0, c, p2, 0.5);
+    const mid = svgEl('text', { x: m[0], y: m[1] + 22, class: 'fd-count', 'text-anchor': 'middle' }, this.edgesG);
+    return (this.edges[key] = { line, mid, count: 0 });
+  }
+
+  border(n, dx, dy) {
+    const tx = dx ? n.w / 2 / Math.abs(dx) : Infinity, ty = dy ? n.h / 2 / Math.abs(dy) : Infinity;
+    const t = Math.min(tx, ty);
+    return [n.x + dx * t, n.y + dy * t];
+  }
+
+  say(text, tone, i, total) {
+    this.caption.className = 'fd-caption ' + (tone || '');
+    this.caption.innerHTML = `<span class="fd-n">${total ? `${i}/${total}` : ''}</span><span class="fd-t">${text}</span>`;
+  }
+
+  flash(id, tone) {
+    const n = this.nodes[id];
+    if (!n) return;
+    const cls = 'flash-' + tone;
+    n.g.classList.add(cls);
+    setTimeout(() => n.g.classList.remove(cls), 650 / speed);
+  }
+
+  hop(ev, token) {
+    const A = this.nodes[ev.from], B = this.nodes[ev.to], e = this.edge(ev.from, ev.to);
+    if (!A || !B) return Promise.resolve();
+    if (ev.tone === 'req' && ev.count !== false) { e.count += ev.add || 1; e.mid.textContent = e.count > 1 ? `×${e.count}` : ''; }
+    if (REDUCED) { this.flash(ev.to, ev.tone); return Promise.resolve(); }
+    return new Promise(done => {
+      // Requests and responses travel on two lanes, a few pixels apart.
+      const { p0, c, p2, curved } = this.geometry(ev.from, ev.to);
+      const len = Math.hypot(p2[0] - p0[0], p2[1] - p0[1]) || 1;
+      const lane = ev.tone === 'req' ? -9 : 9;
+      const [ox, oy] = curved ? [0, 0] : [-(p2[1] - p0[1]) / len * lane, (p2[0] - p0[0]) / len * lane];
+      const cc = curved ? [c[0], c[1] + lane] : c;
+      const g = svgEl('g', { class: `fd-packet ${ev.tone}` }, this.packG);
+      svgEl('circle', { r: 7 }, g);
+      svgEl('text', { y: ev.tone === 'req' ? -13 : 22, 'text-anchor': 'middle' }, g).textContent = short(ev.label || '', 40);
+      e.line.classList.add('hot');
+      const dur = (ev.dur || 1000) / speed, t0 = performance.now();
+      const frame = now => {
+        if (this.token !== token) { g.remove(); e.line.classList.remove('hot'); return done(); }
+        const p = Math.min(1, (now - t0) / dur), q = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+        const [x, y] = bezier(p0, cc, p2, q);
+        g.setAttribute('transform', `translate(${x + ox},${y + oy})`);
+        if (p < 1) return requestAnimationFrame(frame);
+        g.remove();
+        e.line.classList.remove('hot');
+        this.flash(ev.to, ev.tone);
+        done();
+      };
+      requestAnimationFrame(frame);
+    });
+  }
+
+  async play() {
+    const token = (this.token = {});
+    Object.values(this.edges).forEach(e => { e.count = 0; e.mid.textContent = ''; });
+    Object.values(this.nodes).forEach(n => n.g.classList.remove('busy'));
+    const evs = this.story.events, total = evs.filter(e => e.caption).length;
+    let i = 0;
+    for (const ev of evs) {
+      if (this.token !== token) return;
+      if (ev.caption) this.say(ev.caption, ev.tone, ++i, total);
+      if (ev.busy) this.nodes[ev.busy] && this.nodes[ev.busy].g.classList.add('busy');
+      if (ev.idle) this.nodes[ev.idle] && this.nodes[ev.idle].g.classList.remove('busy');
+      if (ev.from) { await this.hop(ev, token); await sleep(ev.pause ?? 250); }
+      else await sleep(ev.wait ?? 1400);
+    }
+    if (this.story.end && this.token === token) this.say(this.story.end.text, this.story.end.tone);
+  }
+}
+
+// Turns a finished run (and what the saga app logged) into a story to animate.
+function runStory(run, trace) {
+  const nodes = [{ id: 'webapp', label: 'Webapp Microcks', sub: 'API REST · UI · runs', kind: 'core', zone: 'microcks', row: 0 },
+    { id: 'minion', label: 'Minion Arazzo', sub: 'joue le workflow', kind: 'minion', zone: 'microcks', row: 0 }];
+  // Mocks live in the Microcks instance; anything else (the saga app) sits outside of it.
+  const add = who => {
+    if (!nodes.find(n => n.id === who.label)) nodes.push(who.kind === 'mock'
+      ? { id: who.label, label: who.label, sub: 'mock', kind: 'mock', zone: 'microcks', row: 1 }
+      : { id: who.label, label: who.label, sub: who.sub ? `vraie app ${who.sub}` : 'vraie app', kind: who.kind, zone: 'right' });
+    return who.label;
+  };
+  // A long retry plays its first attempt, the attempts in between as one hop, then its last attempt.
+  const steps = [];
+  stepGroups(run.steps).forEach(g => {
+    if (g.length <= 4) steps.push(...g);
+    else steps.push(g[0], { stepId: g[0].stepId, skipped: g.slice(1, -1), requestUrl: g[0].requestUrl, operation: g[0].operation }, g[g.length - 1]);
+  });
+  steps.forEach(s => { if (s.requestUrl) add(whoIs(s.requestUrl)); });
+  // What the app called downstream: one segment per HTTP call, with the log lines that preceded it.
+  const segments = [];
+  let pending = [];
+  (trace || []).forEach(l => {
+    const m = l.text.match(/^(GET|POST|PUT|PATCH|DELETE) (\S+) -> (\d+)$/);
+    if (m) { segments.push({ notes: pending, method: m[1], url: m[2], status: +m[3] }); pending = []; }
+    else pending.push(l);
+  });
+  const tail = pending;
+  segments.forEach(s => add(whoIs(s.url)));
+  const appId = nodes.find(n => n.kind === 'app')?.id;
+  const appEvents = seg => {
+    const out = [];
+    seg.notes.forEach(n => out.push({ caption: `<b>${esc(appId)}</b> : ${esc(n.text)}`, tone: n.level === 'warn' ? 'warn' : '', wait: 900 }));
+    const mock = whoIs(seg.url).label, path = new URL(seg.url).pathname.replace(/^\/rest\/[^/]+\/[^/]+/, '');
+    out.push({ caption: `${esc(appId)} appelle le <b>mock ${esc(mock)}</b> : ${esc(seg.method)} ${esc(path)}`, tone: 'req', from: appId, to: mock, label: `${seg.method} ${path}` });
+    out.push({ from: mock, to: appId, label: String(seg.status), tone: seg.status < 400 ? 'ok' : seg.status === 402 ? 'warn' : 'ko', pause: 400 });
+    return out;
+  };
+  const events = [{ caption: `Microcks crée le run #${esc(run.number)} et le confie à son <b>minion Arazzo</b> (cible : ${run.target === 'IMPLEMENTATIONS' ? 'implémentations' : 'mocks'}).`,
+    tone: 'req', from: 'webapp', to: 'minion', label: 'run request', count: false },
+    { from: 'minion', to: 'webapp', label: '202', tone: 'ok', busy: 'minion' }];
+  const polls = steps.slice(1).filter(s => s.requestUrl);
+  const gaps = Math.max(polls.length - 1, 1);
+  const perGap = Math.ceil(segments.length / gaps);
+  let segIndex = 0;
+  const attempts = {};
+  steps.forEach((s, k) => {
+    if (s.skipped) {
+      const who = whoIs(s.requestUrl), n = s.skipped.length, method = s.operation ? s.operation.method : 'GET';
+      attempts[s.stepId] += n;
+      events.push({ caption: `<b>${esc(s.stepId)}</b> : ${n} tentatives de plus, critère pas encore tenu, retry…`, tone: 'req', from: 'minion', to: who.label, label: `${n} × ${method}`, add: n, dur: 700 });
+      events.push({ from: who.label, to: 'minion', label: [...new Set(s.skipped.map(x => x.statusCode))].join(', '), tone: 'ko', dur: 500, pause: 150 });
+      return;
+    }
+    attempts[s.stepId] = (attempts[s.stepId] || 0) + 1;
+    const attempt = attempts[s.stepId] > 1 ? ` <i>(tentative ${attempts[s.stepId]})</i>` : '';
+    if (!s.requestUrl || s.status === 'NOT_RUN') {
+      events.push({ caption: `<b>${esc(s.stepId)}</b> n'est pas jouée : le workflow s'est arrêté avant.`, tone: '', wait: 1300 });
+      return;
+    }
+    const who = whoIs(s.requestUrl), u = new URL(s.requestUrl);
+    const path = (u.pathname.replace(/^\/rest\/[^/]+\/[^/]+/, '') + u.search).replace(/%20/g, ' ');
+    const method = s.operation ? s.operation.method : 'GET';
+    const kindText = who.kind === 'mock' ? `le <b>mock ${esc(who.label)}</b>` : `la <b>vraie app</b> ${esc(who.label)} ${esc(who.sub || '')}`;
+    events.push({ caption: `<b>${esc(s.stepId)}</b>${attempt} : le minion appelle ${kindText} — ${esc(method)} ${esc(path)}`, tone: 'req', from: 'minion', to: who.label, label: `${method} ${path}` });
+    const ok = s.status === 'PASSED';
+    events.push({ caption: ok ? `<b>${esc(s.stepId)}</b> : ${esc(s.statusCode)}, critères de succès respectés ✓`
+      : `<b>${esc(s.stepId)}</b> : ${esc(s.statusCode ?? '—')}, critère non respecté ✗ ${s.message ? '— ' + esc(short(s.message, 90)) : ''}`,
+      tone: ok ? 'ok' : 'ko', from: who.label, to: 'minion', label: String(s.statusCode ?? '✗') });
+    // The app works between two polls: show its downstream calls there.
+    const isPoll = k > 0 && k < steps.length - 1;
+    const afterFirst = k === 0 && polls.length <= 1;
+    if (appId && (isPoll || afterFirst)) {
+      for (let j = 0; j < perGap && segIndex < segments.length; j++) events.push(...appEvents(segments[segIndex++]));
+    }
+    if (k === 0 && appId && polls.length > 1) {
+      events.push({ caption: `En parallèle, <b>${esc(appId)}</b> travaille en arrière-plan : le minion repasse voir le statut (retry).`, tone: '', wait: 1300 });
+    }
+  });
+  while (appId && segIndex < segments.length) events.push(...appEvents(segments[segIndex++]));
+  tail.forEach(n => events.push({ caption: `<b>${esc(appId || 'App')}</b> : ${esc(n.text)}`, tone: n.level === 'warn' ? 'warn' : '', wait: 900 }));
+  events.push({ caption: `Le minion rend compte à Microcks : chaque étape, puis l'issue du run.`, tone: 'ok', from: 'minion', to: 'webapp', label: 'outcome', idle: 'minion' });
+  const verdict = run.example && run.example.verdict ? (run.example.verdict === 'MATCHES' ? ' · l\'exemple correspond ✓' : ' · l\'exemple ne correspond pas ✗') : '';
+  return { nodes, events, idle: 'Le run est fini : ▶ pour le rejouer pas à pas.',
+    end: { text: `Fin du run : <b>${esc(run.status)}</b>${verdict}${run.outputs && Object.keys(run.outputs).length ? ` · outputs <code>${esc(JSON.stringify(run.outputs))}</code>` : ''}`,
+      tone: run.status === 'SUCCESS' && !/ne correspond/.test(verdict) ? 'ok' : 'ko' } };
+}
+
+// Principle of each group, as a scripted story.
+const IN = (id, kind, row, sub) => ({ id, label: id, kind, zone: 'microcks', row, sub });
+const OUT = (id, kind, side, sub) => ({ id, label: id, kind, zone: side, sub });
+const req = (from, to, label, caption) => ({ from, to, label, tone: 'req', caption });
+const res = (from, to, label, tone, caption) => ({ from, to, label, tone, caption });
+const WEBAPP = IN('Webapp Microcks', 'core', 0, 'API REST · UI · runs'), MINION_N = IN('Minion Arazzo', 'minion', 0, 'joue le workflow');
+const launchRun = (what) => [
+  req('Webapp Microcks', 'Minion Arazzo', 'run request', `On lance ${what} depuis Microcks : la webapp confie le run à son <b>minion Arazzo</b>.`),
+  res('Minion Arazzo', 'Webapp Microcks', '202', 'ok')];
+const reportRun = (caption, tone = 'ok') => res('Minion Arazzo', 'Webapp Microcks', 'outcome', tone, caption);
+
+// Consumer side: the test and the app outside of Microcks; the webapp, the session store and the mocks inside it.
+const STORE_N = IN('MongoDB', 'store', 0, 'appels de la session'), WEBAPP_S = IN('Webapp Microcks', 'core', 0, 'sessions · verdict');
+const SAGA_MOCKS = ['Pastry stock', 'Payment', 'Pastry delivery'].map(m => IN(m, 'mock', 1, 'mock'));
+const TEST_N = OUT('Le test', 'ui', 'right', 'cette page · ou xUnit');
+const record = (mock, index, caption) => ({ from: mock, to: 'MongoDB', label: `appel #${index}`, tone: 'req', count: false, caption });
+
+// Turns the verification of a session into a story to animate: the calls of the app, then the verdict. Everything
+// comes from the verdict: the mocks are the APIs that received a call, in their order of arrival.
+// ctx: { test?: {label, sub}, app: {label, sub}, start: {label, caption, reply, replyCaption}, wait?: {…} }
+function sessionStory(v, sc, ctx) {
+  const failures = (sc.session && sc.session.failures) || {}, calls = sessionCalls(v), steps = (v.steps || []).slice().sort((a, b) => a.index - b.index);
+  const testNode = ctx.test ? OUT(ctx.test.label, 'ui', 'right', ctx.test.sub) : TEST_N;
+  const appNode = OUT(ctx.app.label, 'app', 'right', `vraie app · ${ctx.app.sub}`), T = testNode.id, A = appNode.id, W = WEBAPP_S.id;
+  const mocks = [...new Set(calls.map(c => c.apiName))].map(m => IN(m, 'mock', 1, 'mock'));
+  const injected = Object.entries(failures).map(([step, ex]) => `<b>${esc(step)}</b> (exemple <code>${esc(ex)}</code>)`).join(', ');
+  const events = [
+    req(T, W, 'POST /sessions', `Le test ouvre une <b>session</b> sur <code>${esc(v.workflowId)}</code>${injected ? `, avec une panne injectée sur ${injected}` : ''}.`),
+    res(W, T, '201 session', 'ok', `Microcks rend l'id de session : <code>${esc(v.session ? v.session.sessionId : '')}</code>.`),
+    req(T, A, ctx.start.label, ctx.start.caption),
+    res(A, T, ctx.start.reply, 'ok', ctx.start.replyCaption),
+  ];
+  if (!calls.length) events.push({ caption: 'Aucun appel n\'arrive dans la session.', tone: 'ko', wait: 1500 });
+  calls.forEach((c, i) => {
+    const step = steps.find(s => s.stepId === c.stepId), code = step && step.statusCode, ex = c.stepId && failures[c.stepId];
+    const what = c.stepId ? `étape <b>${esc(c.stepId)}</b>` : 'aucune étape du workflow';
+    events.push(req(A, c.apiName, `${c.method} ${c.path}`, `L'app appelle le <b>mock ${esc(c.apiName)}</b> : ${esc(c.method)} ${esc(c.path)} → ${what}.`));
+    events.push(record(c.apiName, c.index, i === 0 ? 'Le mock lit la session dans l\'en-tête et <b>enregistre l\'appel</b>, requête et réponse.' : undefined));
+    events.push(res(c.apiName, A, code ? String(code) : c.stepId ? '…' : 'réponse', ex ? 'warn' : c.failure ? 'ko' : code >= 400 ? 'warn' : 'ok',
+      ex ? `Panne injectée (S17) : le mock répond avec son exemple <code>${esc(ex)}</code>, pour cette session seulement.`
+        : c.failure ? `Appel inattendu ✗ ${esc(c.failure)}` : undefined));
+  });
+  if (ctx.wait) events.push(req(T, A, ctx.wait.label, ctx.wait.caption), res(A, T, ctx.wait.reply, 'ok', ctx.wait.replyCaption));
+  events.push(req(T, W, 'POST …/verification', 'Le test demande le <b>verdict</b> à Microcks.'),
+    { ...req(W, 'MongoDB', 'appels', 'Microcks relit les appels de la session et les confronte aux étapes : ordre, données, contrat.'), count: false },
+    res('MongoDB', W, `${calls.length} appels`, 'ok'));
+  steps.forEach(s => events.push({ caption: `<b>${esc(s.stepId)}</b> ${s.status === 'PASSED' ? '✓' : '✗'} ${esc(s.status)}${s.statusCode ? ` · ${esc(s.statusCode)}` : ''}${s.message ? ` — ${esc(short(s.message, 110))}` : ''}`,
+    tone: s.status === 'PASSED' ? 'ok' : 'ko', wait: 1200 }));
+  const ok = v.status === 'SUCCESS', firstFailure = steps.find(s => s.message) || {};
+  events.push(res(W, T, v.status, ok ? 'ok' : 'ko', `Microcks rend le verdict : <b>${esc(v.status)}</b>.`));
+  return { nodes: [STORE_N, WEBAPP_S, ...mocks, testNode, appNode], events, idle: 'La session est vérifiée : ▶ pour la rejouer pas à pas.',
+    end: { text: ok ? `Verdict <b>SUCCESS</b> : l'app a suivi <code>${esc(v.workflowId)}</code>, données comprises.`
+      : `Verdict <b>FAILURE</b> : ${esc(firstFailure.message || v.message || 'voir les étapes')}.`, tone: ok ? 'ok' : 'ko' } };
+}
+// A wider canvas when many mocks share the row, so that their names stay readable.
+const sessionDiagram = story => ({ ...RUN_DIAGRAM, width: Math.max(1100, 400 + story.nodes.filter(n => n.kind === 'mock').length * 175) });
+
+const PRINCIPLE = 'Animation de principe · scénario écrit à la main, pas un run réel : lance un scénario pour voir le vrai';
+const GROUP_STORIES = {
+  saga: { nodes: [WEBAPP, MINION_N, IN('Pastry stock', 'mock', 1, 'mock'), IN('Payment', 'mock', 1, 'mock'), IN('Pastry delivery', 'mock', 1, 'mock'),
+      OUT('App saga .NET', 'app', 'right', 'vraie app · :5080')],
+    events: [
+      ...launchRun('le workflow « carte refusée »'),
+      req('Minion Arazzo', 'App saga .NET', 'POST /orders', '1. Le minion <b>sort de Microcks</b> pour passer une commande à la vraie app.'),
+      res('App saga .NET', 'Minion Arazzo', '202 PENDING', 'ok', 'L\'app accepte : la commande est PENDING, la saga démarre en arrière-plan.'),
+      req('App saga .NET', 'Pastry stock', 'POST /reservations', '2. L\'app réserve les pâtisseries… et c\'est <b>Microcks</b> qui répond (mock Pastry stock).'),
+      res('Pastry stock', 'App saga .NET', '201 res-1001', 'ok'),
+      req('Minion Arazzo', 'App saga .NET', 'GET /orders/ord-1', '3. Le minion vérifie le statut : toujours PENDING, donc <b>retry</b> dans 1 s.'),
+      res('App saga .NET', 'Minion Arazzo', 'PENDING', 'ko'),
+      req('App saga .NET', 'Payment', 'POST /payments', '4. L\'app fait payer : encore un mock Microcks.'),
+      res('Payment', 'App saga .NET', '402 REFUSED', 'warn', 'Carte refusée : l\'app doit <b>compenser</b>.'),
+      req('App saga .NET', 'Pastry stock', 'DELETE /reservations/res-1001', '5. Compensation : l\'app libère la réservation auprès du mock.'),
+      res('Pastry stock', 'App saga .NET', '204', 'ok'),
+      req('Minion Arazzo', 'App saga .NET', 'GET /orders/ord-1', '6. Nouveau poll du minion.'),
+      res('App saga .NET', 'Minion Arazzo', 'CANCELLED', 'ok', 'CANCELLED, PAYMENT_REFUSED, stockReleased: true : le contrat Arazzo est respecté ✓'),
+      reportRun('7. Le minion rend compte à Microcks, qui garde le run et son historique.'),
+    ], idle: 'Une seule instance Microcks teste l\'app (via son minion) ET simule ses dépendances (ses mocks).',
+    end: { text: 'Microcks a joué les deux rôles : <b>testeur</b> de l\'app et <b>simulateur</b> de ses dépendances.', tone: 'ok' } },
+  consumer: { nodes: [STORE_N, WEBAPP_S, ...SAGA_MOCKS, TEST_N, OUT('App saga .NET', 'app', 'right', 'vraie app · :5080')],
+    events: [
+      req('Le test', 'Webapp Microcks', 'POST /sessions', '1. Le test ouvre une <b>session</b> sur le workflow « paiement refusé », et fait échouer l\'étape <b>pay</b> (S17).'),
+      res('Webapp Microcks', 'Le test', '201 session', 'ok', 'Microcks rend l\'id de session.'),
+      req('Le test', 'App saga .NET', 'POST /orders', '2. Le test passe une commande à la vraie app, avec <code>baggage: microcks-session=&lt;id&gt;</code>.'),
+      res('App saga .NET', 'Le test', '202 PENDING', 'ok', 'La saga part en arrière-plan : le baggage la suit.'),
+      req('App saga .NET', 'Pastry stock', 'POST /reservations', '3. L\'app réserve. Le mock lit la session dans le baggage…'),
+      record('Pastry stock', 0, '…et <b>enregistre l\'appel</b> dans la session.'),
+      res('Pastry stock', 'App saga .NET', '201 res-1001', 'ok'),
+      req('App saga .NET', 'Payment', 'POST /payments', '4. L\'app fait payer, avec une carte valide.'),
+      record('Payment', 1),
+      res('Payment', 'App saga .NET', '402 refused', 'warn', 'Panne injectée : pour cette session, le mock répond avec son exemple <code>refused</code>.'),
+      req('App saga .NET', 'Pastry stock', 'DELETE /reservations/res-1001', '5. Compensation : l\'app libère la réservation qu\'elle a obtenue.'),
+      record('Pastry stock', 2),
+      res('Pastry stock', 'App saga .NET', '204', 'ok'),
+      req('Le test', 'Webapp Microcks', 'POST …/verification', '6. Le test demande le verdict.'),
+      { ...req('Webapp Microcks', 'MongoDB', 'appels', 'Microcks relit les appels de la session et les confronte aux étapes : ordre, données, contrat.'), count: false },
+      res('MongoDB', 'Webapp Microcks', '3 appels', 'ok', 'reserve ✓ · pay ✓ (402 injecté) · release ✓ : le DELETE porte le <code>reservationId</code> rendu par reserve.'),
+      res('Webapp Microcks', 'Le test', 'SUCCESS', 'ok', '7. Verdict SUCCESS. Sans le DELETE, ce serait « step `release` missing ».'),
+    ], idle: 'Côté consommateur : c\'est l\'app qui joue le workflow. Microcks simule ses dépendances, enregistre ses appels, puis rend le verdict.',
+    end: { text: 'Microcks a <b>simulé</b> les dépendances, <b>enregistré</b> les appels de la session, puis <b>jugé</b> le parcours.', tone: 'ok' } },
+  insurance: { width: 1300, nodes: [STORE_N, WEBAPP_S, ...['Customer accounts', 'Sirene', 'BODACC', 'Company financials', 'Claims and contracts'].map(m => IN(m, 'mock', 1, 'mock')),
+      TEST_N, OUT('Orchestrateur .NET', 'app', 'right', 'vraie app · :5180')],
+    events: [
+      req('Le test', 'Webapp Microcks', 'POST /sessions', '1. Le test ouvre une <b>session</b> sur <code>orchestratorCollectsCompanyData</code>, pour le SIREN du dossier.'),
+      res('Webapp Microcks', 'Le test', '201 session', 'ok'),
+      req('Le test', 'Orchestrateur .NET', 'POST /underwriting-cases', '2. Le test ouvre un dossier auprès du vrai orchestrateur, avec <code>baggage: microcks-session=&lt;id&gt;</code>.'),
+      res('Orchestrateur .NET', 'Le test', '202 case-…', 'ok', 'Le dossier part en arrière-plan : le baggage le suit, sans une ligne de code.'),
+      req('Orchestrateur .NET', 'Customer accounts', 'GET /customers/by-siren/…', '3. Le CRM d\'abord. Le mock enregistre l\'appel dans la session.'),
+      res('Customer accounts', 'Orchestrateur .NET', '200 customerId', 'ok'),
+      req('Orchestrateur .NET', 'Sirene', 'GET /siren/…', '4. Puis les 4 sources, en parallèle et dans n\'importe quel ordre (dependsOn).'),
+      req('Orchestrateur .NET', 'BODACC', 'GET /annonces'),
+      req('Orchestrateur .NET', 'Company financials', 'GET /companies/…/financials'),
+      req('Orchestrateur .NET', 'Claims and contracts', 'GET /customers/{customerId}/open-items', 'Les sinistres avec le <b>customerId</b> rendu par le CRM : c\'est le passage de données vérifié.'),
+      req('Le test', 'Webapp Microcks', 'POST …/verification', '5. Quand le dossier attend le conseiller, le test demande le verdict.'),
+      { ...req('Webapp Microcks', 'MongoDB', 'appels', 'Microcks confronte les appels enregistrés aux étapes : ordre, données, contrat.'), count: false },
+      res('Webapp Microcks', 'Le test', 'SUCCESS', 'ok', '6. Verdict. Avec un bug planté, ce serait FAILURE, avec l\'étape et la valeur fautive.'),
+    ], idle: 'Côté consommateur : l\'orchestrateur joue le workflow, Microcks simule ses dépendances, enregistre ses appels, puis juge.',
+    end: { text: 'Le même document sert aussi côté fournisseur : le minion y joue le parcours du conseiller.', tone: 'ok' } },
+  pastry: { nodes: [WEBAPP, MINION_N, IN('API Pastry - 2.0', 'mock', 1, 'mock')],
+    events: [
+      ...launchRun('un workflow Pastry'),
+      req('Minion Arazzo', 'API Pastry - 2.0', 'GET /pastry?size=S', '1. Lister les pâtisseries : le minion appelle un mock de <b>la même instance</b>.'),
+      res('API Pastry - 2.0', 'Minion Arazzo', '200 [Baba Rhum, …]', 'ok', 'La 1ʳᵉ s\'appelle « Baba Rhum » : on la garde dans <code>$steps.list.outputs.first</code>.'),
+      req('Minion Arazzo', 'API Pastry - 2.0', 'GET /pastry/Baba Rhum', '2. Lire cette pâtisserie, avec la valeur passée d\'une étape à l\'autre.'),
+      res('API Pastry - 2.0', 'Minion Arazzo', '400', 'ko', 'Aucun exemple pour « Baba Rhum » : les mocks ne forment pas un scénario cohérent ✗'),
+      reportRun('3. Microcks enregistre l\'échec et indique l\'exemple manquant.', 'ko'),
+    ], idle: 'Tout se passe dans Microcks : on teste la cohérence de ses propres mocks.',
+    end: { text: 'Microcks indique l\'exemple manquant : <b>GetPastryByName name=Baba Rhum</b>.', tone: 'ko' } },
+  tracking: { nodes: [WEBAPP, MINION_N, IN('Order status', 'mock', 1, 'mock stateful (SCRIPT + store)')],
+    events: [
+      ...launchRun('waitUntilReady'),
+      req('Minion Arazzo', 'Order status', 'GET /order/42/status', '1. Statut de la commande 42 ?'),
+      res('Order status', 'Minion Arazzo', 'preparing', 'ko', 'Pas encore prête : onFailure <b>retry</b> dans 1 s.'),
+      req('Minion Arazzo', 'Order status', 'GET /order/42/status', '2. Tentative 2.'),
+      res('Order status', 'Minion Arazzo', 'preparing', 'ko', 'Toujours pas : retry.'),
+      req('Minion Arazzo', 'Order status', 'GET /order/42/status', '3. Tentative 3.'),
+      res('Order status', 'Minion Arazzo', 'ready', 'ok', 'Prête ✓ : le mock a changé de réponse grâce à son store.'),
+      req('Minion Arazzo', 'Order status', 'GET /order/42', '4. Lire la commande.'),
+      res('Order status', 'Minion Arazzo', '200', 'ok'),
+      reportRun('5. Chaque tentative arrive dans Microcks comme une ligne du run.'),
+    ], idle: 'Un mock Microcks qui a de la mémoire, et un workflow qui sait attendre.',
+    end: { text: 'Chaque tentative a sa propre ligne dans le résultat du run.', tone: 'ok' } },
+  oidc: { nodes: [WEBAPP, MINION_N, IN('Pastry identity provider', 'mock', 1, 'mock'), IN('Pastry admin', 'mock', 1, 'mock · API protégée')],
+    events: [
+      ...launchRun('le parcours OIDC'),
+      req('Minion Arazzo', 'Pastry identity provider', 'POST /oauth2/token', '1. Demander un token (client credentials, body form-urlencoded).'),
+      res('Pastry identity provider', 'Minion Arazzo', '200 access_token', 'ok', 'Le token devient un output de l\'étape.'),
+      req('Minion Arazzo', 'Pastry admin', 'GET /me + Bearer', '2. Appeler l\'API protégée avec ce token.'),
+      res('Pastry admin', 'Minion Arazzo', '200 pastry-shop', 'ok', 'Accès accordé ✓'),
+      reportRun('3. Le minion rend compte à Microcks.'),
+    ], idle: 'Un parcours d\'authentification, entièrement mocké par Microcks.', end: { text: 'Les variantes négatives attendent un 401 : mauvais secret, token forgé.', tone: 'ok' } },
+  async: { nodes: [WEBAPP, MINION_N, OUT('Pastry order intake', 'app', 'right', 'service HTTP'), OUT('Kafka', 'none', 'right', 'pastry-orders-confirmed')],
+    events: [
+      ...launchRun('un workflow Arazzo 1.1'),
+      req('Minion Arazzo', 'Pastry order intake', 'POST /orders', '1. Étape HTTP : passer une commande.'),
+      res('Pastry order intake', 'Minion Arazzo', '202 orderId', 'ok'),
+      req('Pastry order intake', 'Kafka', 'OrderConfirmed', '2. Le service publie un événement…'),
+      res('Kafka', 'Minion Arazzo', 'orderId = …', 'ok', '3. Étape <code>action: receive</code> : le minion attend le message corrélé sur <code>$message.payload#/orderId</code>.'),
+      reportRun('4. Le minion rend compte à Microcks.', 'warn'),
+    ], idle: 'Arazzo 1.1 : la cible. Le document est déjà lu et lié (S28).', end: { text: 'Aujourd\'hui : importé et lié, mais le run est refusé (« Async steps cannot be run yet »).', tone: 'warn' } },
+};
+const ARCH_STORY = {
+  nodes: [OUT('UI Angular', 'ui', 'left', 'navigateur'), IN('Webapp Microcks', 'core', 0, 'Spring Boot · API REST'), IN('Minion Arazzo', 'minion', 0, 'Quarkus'),
+    IN('MongoDB', 'store', 1, 'WorkflowResult'), IN('Mocks Microcks', 'mock', 1, '/rest/{api}/{version}'), OUT('Implémentation', 'app', 'right', 'ton service')],
+  events: [
+    req('UI Angular', 'Webapp Microcks', 'POST …/runs', '1. On clique sur Run : l\'UI appelle l\'API REST Arazzo de Microcks.'),
+    req('Webapp Microcks', 'MongoDB', 'WorkflowResult', '2. La webapp vérifie les inputs (refus 400 sinon) et crée le run, IN_PROGRESS.'),
+    req('Webapp Microcks', 'Minion Arazzo', 'run request', '3. Elle envoie au minion le document Arazzo brut et les URL de base des sources.'),
+    res('Minion Arazzo', 'Webapp Microcks', '202', 'ok', 'Le minion accepte et joue le workflow en arrière-plan.'),
+    req('Minion Arazzo', 'Mocks Microcks', 'GET /pastry/…', '4. Chaque étape est un appel HTTP : vers les mocks de Microcks…'),
+    res('Mocks Microcks', 'Minion Arazzo', '200', 'ok'),
+    res('Minion Arazzo', 'Webapp Microcks', 'step report', 'ok', '5. …puis le minion rend compte de l\'étape, avec la requête, la réponse et les critères.'),
+    req('Webapp Microcks', 'MongoDB', 'step', 'Stockée dans le WorkflowResult, à sa place dans l\'ordre d\'exécution.'),
+    req('Minion Arazzo', 'Implémentation', 'PATCH /pastry/…', '6. …ou en dehors de Microcks, vers une vraie implémentation, avec un secret si besoin.'),
+    res('Implémentation', 'Minion Arazzo', '200', 'ok'),
+    res('Minion Arazzo', 'Webapp Microcks', 'outcome', 'ok', '7. À la fin, le minion envoie l\'issue du run : SUCCESS ou FAILURE, avec les outputs.'),
+    req('UI Angular', 'Webapp Microcks', 'GET /runs/{id}', '8. L\'UI affiche le résultat, étape par étape.'),
+    res('Webapp Microcks', 'UI Angular', 'SUCCESS', 'ok'),
+  ], idle: 'Le cycle de vie d\'un run, de l\'UI jusqu\'aux API appelées.',
+  end: { text: 'Seul un contrat JSON (run request / step report / outcome) traverse la frontière webapp ↔ minion.', tone: 'ok' } };
+
+new FlowDiagram(document.getElementById('archAnim'), ARCH_STORY, { width: 1100, nodeWidth: 190, playLabel: 'Animer un run', note: PRINCIPLE });
+
+refreshDocs();
+</script>
+</body>
+</html>

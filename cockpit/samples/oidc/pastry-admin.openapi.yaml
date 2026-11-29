@@ -1,0 +1,82 @@
+openapi: 3.0.3
+info:
+  title: Pastry admin
+  version: 1.0.0
+  description: |
+    An API protected by the Pastry identity provider. The SCRIPT dispatcher answers the caller's identity when the
+    Authorization header carries the token the provider grants (Bearer demo-access-token), and 401 otherwise.
+paths:
+  /me:
+    get:
+      operationId: getMe
+      summary: Get the identity of the calling client
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Authorization
+          in: header
+          required: true
+          schema:
+            type: string
+          examples:
+            authenticated:
+              value: Bearer demo-access-token
+            unauthenticated:
+              value: Bearer forged-token
+      x-microcks-operation:
+        dispatcher: SCRIPT
+        dispatcherRules: |
+          def authorization = mockRequest.getRequest()?.getHeader("Authorization")
+          if (authorization == "Bearer demo-access-token") {
+             return "authenticated"
+          }
+          return "unauthenticated"
+      responses:
+        '200':
+          description: The identity of the calling client
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Identity'
+              examples:
+                authenticated:
+                  value:
+                    clientId: pastry-shop
+                    scopes:
+                      - pastries:read
+                      - pastries:write
+        '401':
+          description: The token is missing or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                unauthenticated:
+                  value:
+                    error: invalid_token
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    Identity:
+      type: object
+      required:
+        - clientId
+        - scopes
+      properties:
+        clientId:
+          type: string
+        scopes:
+          type: array
+          items:
+            type: string
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string

@@ -1,0 +1,65 @@
+openapi: 3.0.3
+info:
+  title: Pastry order intake
+  version: 1.0.0
+  description: Takes pastry orders over HTTP. The order is prepared asynchronously and confirmed by an event.
+paths:
+  /orders:
+    post:
+      operationId: placeOrder
+      summary: Place a pastry order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderRequest'
+            examples:
+              eclairs:
+                value:
+                  pastry: Eclair Cafe
+                  quantity: 12
+      responses:
+        '202':
+          description: The order is accepted and will be confirmed by an event
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+              examples:
+                eclairs:
+                  value:
+                    id: ord-42
+                    pastry: Eclair Cafe
+                    quantity: 12
+                    status: PENDING
+components:
+  schemas:
+    OrderRequest:
+      type: object
+      required:
+        - pastry
+        - quantity
+      properties:
+        pastry:
+          type: string
+        quantity:
+          type: integer
+    Order:
+      type: object
+      required:
+        - id
+        - status
+      properties:
+        id:
+          type: string
+        pastry:
+          type: string
+        quantity:
+          type: integer
+        status:
+          type: string
+          enum:
+            - PENDING
+            - CONFIRMED
+            - CANCELLED

@@ -1,0 +1,55 @@
+openapi: 3.0.3
+info:
+  title: Pastry delivery
+  version: 1.0.0
+  description: Schedules the delivery of a paid order. Played by a Microcks mock in the Pastry order saga demo.
+paths:
+  /deliveries:
+    post:
+      operationId: scheduleDelivery
+      summary: Schedule a delivery
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeliveryRequest'
+            examples:
+              eclairs:
+                value:
+                  orderId: ord-1001
+                  pastry: Eclair Cafe
+                  quantity: 2
+      responses:
+        '201':
+          description: The delivery is scheduled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Delivery'
+              examples:
+                eclairs:
+                  value:
+                    deliveryId: dlv-2001
+components:
+  schemas:
+    DeliveryRequest:
+      type: object
+      required:
+        - orderId
+        - pastry
+        - quantity
+      properties:
+        orderId:
+          type: string
+        pastry:
+          type: string
+        quantity:
+          type: integer
+    Delivery:
+      type: object
+      required:
+        - deliveryId
+      properties:
+        deliveryId:
+          type: string

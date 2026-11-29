@@ -1,0 +1,24 @@
+apiVersion: mocks.microcks.io/v1alpha1
+kind: ArazzoExamples
+metadata:
+  name: Pastry order saga calls
+  version: 1.0.0
+workflows:
+  sagaReservesPaysThenDelivers:
+    eclairs-paid:
+      inputs:
+        pastry: Eclair Cafe
+        quantity: 2
+        card: '4242424242424242'
+      outputs:
+        reservationId: res-1001
+        paymentId: pay-3001
+        deliveryId: dlv-2001
+  refusedPaymentReleasesTheReservation:
+    eclairs-card-refused:
+      inputs:
+        pastry: Eclair Cafe
+        quantity: 2
+        card: '4000000000000002'
+      outputs:
+        reservationId: res-1001

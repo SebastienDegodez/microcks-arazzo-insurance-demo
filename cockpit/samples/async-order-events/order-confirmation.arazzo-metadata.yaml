@@ -1,0 +1,12 @@
+apiVersion: mocks.microcks.io/v1alpha1
+kind: ArazzoMetadata
+metadata:
+  name: Pastry order confirmation
+  version: 1.0.0
+sources:
+  orderIntake:
+    name: Pastry order intake
+    version: 1.0.0
+  orderEvents:
+    name: Pastry order events
+    version: 1.0.0

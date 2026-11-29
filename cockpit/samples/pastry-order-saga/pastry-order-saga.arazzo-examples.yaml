@@ -1,0 +1,36 @@
+apiVersion: mocks.microcks.io/v1alpha1
+kind: ArazzoExamples
+metadata:
+  name: Pastry order saga
+  version: 1.0.0
+workflows:
+  orderIsConfirmed:
+    eclairs-paid:
+      inputs:
+        pastry: Eclair Cafe
+        quantity: 2
+        card: '4242424242424242'
+      outputs:
+        status: CONFIRMED
+        deliveryId: dlv-2001
+    refused-card-is-never-confirmed:
+      inputs:
+        pastry: Eclair Cafe
+        quantity: 2
+        card: '4000000000000002'
+      steps:
+        placeOrder:
+          status: 202
+        waitForConfirmation:
+          status: 200
+      stopsAt: waitForConfirmation
+  refusedPaymentIsCompensated:
+    eclairs-card-refused:
+      inputs:
+        pastry: Eclair Cafe
+        quantity: 2
+        card: '4000000000000002'
+      outputs:
+        status: CANCELLED
+        reason: PAYMENT_REFUSED
+        stockReleased: true

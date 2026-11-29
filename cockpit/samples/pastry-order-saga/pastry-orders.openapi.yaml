@@ -1,0 +1,131 @@
+openapi: 3.0.3
+info:
+  title: Pastry orders
+  version: 1.0.0
+  description: |
+    Takes pastry orders. Each order runs a saga in the background: reserve the pastries, authorize the payment, then
+    schedule the delivery; a refused payment releases the reservation and cancels the order.
+
+    The Microcks mock of this API answers with fixed orders: card 4242424242424242 gives order ord-1001, which is
+    confirmed; any other card gives order ord-1002, which is cancelled.
+paths:
+  /orders:
+    post:
+      operationId: placeOrder
+      summary: Place an order
+      x-microcks-operation:
+        dispatcher: JSON_BODY
+        dispatcherRules: |-
+          {
+            "exp": "/card",
+            "operator": "equals",
+            "cases": {
+              "4242424242424242": "confirmed",
+              "default": "cancelled"
+            }
+          }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderRequest'
+            examples:
+              confirmed:
+                value:
+                  pastry: Eclair Cafe
+                  quantity: 2
+                  card: '4242424242424242'
+              cancelled:
+                value:
+                  pastry: Eclair Cafe
+                  quantity: 2
+                  card: '4000000000000002'
+      responses:
+        '202':
+          description: The order is accepted; its saga runs in the background
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+              examples:
+                confirmed:
+                  value:
+                    id: ord-1001
+                    status: PENDING
+                cancelled:
+                  value:
+                    id: ord-1002
+                    status: PENDING
+  /orders/{id}:
+    get:
+      operationId: getOrder
+      summary: Get an order and where its saga stands
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          examples:
+            confirmed:
+              value: ord-1001
+            cancelled:
+              value: ord-1002
+      responses:
+        '200':
+          description: The order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+              examples:
+                confirmed:
+                  value:
+                    id: ord-1001
+                    status: CONFIRMED
+                    deliveryId: dlv-2001
+                cancelled:
+                  value:
+                    id: ord-1002
+                    status: CANCELLED
+                    reason: PAYMENT_REFUSED
+                    stockReleased: true
+        '404':
+          description: No such order
+components:
+  schemas:
+    OrderRequest:
+      type: object
+      required:
+        - pastry
+        - quantity
+        - card
+      properties:
+        pastry:
+          type: string
+        quantity:
+          type: integer
+          minimum: 1
+        card:
+          type: string
+    Order:
+      type: object
+      required:
+        - id
+        - status
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum:
+            - PENDING
+            - CONFIRMED
+            - CANCELLED
+        reason:
+          type: string
+        stockReleased:
+          type: boolean
+        deliveryId:
+          type: string
